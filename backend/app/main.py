@@ -23,7 +23,7 @@ def startup():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","service":"knowflow-api"}
+    return {"status": "ok", "service": "knowflow-api"}
 
 @app.post("/api/auth/register", response_model=TokenResponse, status_code=201)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
@@ -31,7 +31,9 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(409, "An account with this email already exists.")
     user = User(email=email, password_hash=hash_password(payload.password))
-    db.add(user); db.commit(); db.refresh(user)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
     return TokenResponse(access_token=create_access_token(user.id))
 
 @app.post("/api/auth/login", response_model=TokenResponse)
@@ -51,7 +53,7 @@ def list_documents(user: User = Depends(get_current_user), db: Session = Depends
 
 @app.post("/api/documents", response_model=DocumentResponse, status_code=201)
 async def upload_document(file: UploadFile = File(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    filename = (file.filename or "upload").replace("\\\\", "/").split("/")[-1]
+    filename = (file.filename or "upload").replace("\\", "/").split("/")[-1]
     if not filename.lower().endswith((".pdf", ".docx", ".txt")):
         raise HTTPException(415, "Only PDF, DOCX, and TXT files are supported.")
     data = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
@@ -63,49 +65,58 @@ async def upload_document(file: UploadFile = File(...), user: User = Depends(get
             raise ValueError("No extractable text was found in this document.")
         vectors = []
         for start in range(0, len(pieces), 64):
-            vectors.extend(embed_texts([piece for _, piece in pieces[start:start+64]]))
+            vectors.extend(embed_texts([piece for _, piece in pieces[start:start + 64]]))
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(400, str(exc))
     except Exception as exc:
         raise HTTPException(502, f"Document processing failed: {str(exc)[:160]}")
     document = Document(owner_id=user.id, filename=filename, content_type=file.content_type or "application/octet-stream", chunk_count=len(pieces))
-    db.add(document); db.flush()
+    db.add(document)
+    db.flush()
     db.add_all([Chunk(document_id=document.id, chunk_index=i, page_number=page, content=piece, embedding=vector)
                 for i, ((page, piece), vector) in enumerate(zip(pieces, vectors))])
-    db.commit(); db.refresh(document)
+    db.commit()
+    db.refresh(document)
     return document
 
 @app.delete("/api/documents/{document_id}", status_code=204)
 def delete_document(document_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     document = db.scalar(select(Document).where(Document.id == document_id, Document.owner_id == user.id))
-    if not document: raise HTTPException(404, "Document not found.")
-    db.delete(document); db.commit()
+    if not document:
+        raise HTTPException(404, "Document not found.")
+    db.delete(document)
+    db.commit()
 
 @app.post("/api/chat/stream")
 def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     try:
         matches = retrieve(db, user.id, payload.question)
-        if not matches: raise HTTPException(404, "No indexed document content is available yet.")
+        if not matches:
+            raise HTTPException(404, "No indexed document content is available yet.")
         context_parts, sources = [], []
         for index, match in enumerate(matches, 1):
             label = f"S{index}"
             context_parts.append(f"[{label}] {match['filename']} (page {match['page_number'] or 'n/a'}): {match['content']}")
-            sources.append({"label":label,"document":match["filename"],"page":match["page_number"],"document_id":match["document_id"]})
-        stream = answer_stream(payload.question, "\\n\\n".join(context_parts))
-    except HTTPException: raise
-    except Exception as exc: raise HTTPException(502, f"Retrieval could not be completed: {str(exc)[:160]}")
+            sources.append({"label": label, "document": match["filename"], "page": match["page_number"], "document_id": match["document_id"]})
+        stream = answer_stream(payload.question, "\n\n".join(context_parts))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, f"Retrieval could not be completed: {str(exc)[:160]}")
+
     def events():
-        yield f"event: sources\\ndata: {json.dumps(sources)}\\n\\n"
+        yield f"event: sources\ndata: {json.dumps(sources)}\n\n"
         try:
             for event in stream:
                 delta = event.choices[0].delta.content if event.choices else None
-                if delta: yield f"data: {json.dumps({'token':delta})}\\n\\n"
-            yield "event: done\\ndata: {}\\n\\n"
+                if delta:
+                    yield f"data: {json.dumps({'token': delta})}\n\n"
+            yield "event: done\ndata: {}\n\n"
         except Exception as exc:
-            yield f"event: error\\ndata: {json.dumps({'message':str(exc)[:160]})}\\n\\n"
-    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control":"no-cache","X-Accel-Buffering":"no"})
+            yield f"event: error\ndata: {json.dumps({'message': str(exc)[:160]})}\n\n"
 
-# Serve the compiled React app when the Docker build has copied it into backend/static.
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
 static_dir = Path(__file__).resolve().parent.parent / "static"
 if static_dir.exists():
     from fastapi.staticfiles import StaticFiles
