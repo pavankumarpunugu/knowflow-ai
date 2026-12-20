@@ -2,22 +2,24 @@
 
 ## Required services and credentials
 
-KnowFlow AI needs PostgreSQL with the pgvector extension and an OpenAI API key for embeddings and chat completions. These services may incur charges. Review provider pricing and select your own plans before provisioning anything. This repository does not create a database, purchase API credits, or deploy automatically.
+KnowFlow AI needs PostgreSQL with the pgvector extension and a Groq API key for answer generation. Embeddings run locally in the backend through FastEmbed, so no separate embedding API account or key is needed. Hosting and Groq usage may incur charges. Review provider pricing and select your own plans before provisioning anything. This repository does not create a database, purchase API credits, or deploy automatically.
 
 Set the following environment variables in the deployment dashboard:
 
 - `DATABASE_URL`: SQLAlchemy psycopg URL, e.g. `postgresql+psycopg://USER:PASSWORD@HOST:5432/DBNAME`.
-- `OPENAI_API_KEY`: secret API key; never commit it.
+- `GROQ_API_KEY`: secret Groq API key; never commit it.
 - `JWT_SECRET`: long random signing secret.
-- `OPENAI_CHAT_MODEL`: defaults to `gpt-4o-mini`.
-- `OPENAI_EMBEDDING_MODEL`: defaults to `text-embedding-3-small` (1536 dimensions).
+- `GROQ_CHAT_MODEL`: defaults to `openai/gpt-oss-20b`.
+- `EMBEDDING_MODEL`: defaults to `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions).
 - `CORS_ORIGINS`: exact frontend origin(s), comma-separated.
+
+FastEmbed downloads the embedding model the first time it is used and runs inference on the service CPU. Confirm the selected hosting plan has sufficient memory and disk for the Python dependencies and model cache.
 
 ## Render deployment
 
 1. Open Render and create a new Blueprint using this repository.
 2. Review the selected service plan and estimated cost before confirming.
-3. Add `DATABASE_URL` and `OPENAI_API_KEY` as secret environment variables.
+3. Add `DATABASE_URL` and `GROQ_API_KEY` as secret environment variables.
 4. Set `JWT_SECRET` to a long random value (the Blueprint can generate one).
 5. Deploy and verify `/api/health` returns `{"status":"ok","service":"knowflow-api"}`.
 
@@ -36,6 +38,7 @@ Open `http://localhost:8000`. Local setup is optional; a deployed instance is ac
 
 - Use HTTPS, managed PostgreSQL, backups, and least-privilege database credentials.
 - Add Alembic migrations before evolving production schemas; current startup creates tables but does not migrate them.
+- Use a clean database or explicitly re-embed all existing chunks when changing embedding models or dimensions. The current schema expects 384-dimensional vectors.
 - Configure upload size limits, retention, and deletion policies.
 - Consider encrypted object storage for retaining original files; this version stores extracted text and embeddings only.
 - Add request rate limits, audit events, structured logs, monitoring, and a formal evaluation dataset before production use.
