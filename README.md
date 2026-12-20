@@ -9,7 +9,8 @@ KnowFlow AI lets authenticated users upload knowledge documents, index them into
 - React, TypeScript, Vite
 - Python, FastAPI, SQLAlchemy
 - PostgreSQL + pgvector
-- OpenAI embeddings and chat completions
+- Groq chat completions for answer generation
+- FastEmbed local embeddings (all-MiniLM-L6-v2, 384 dimensions)
 - Hybrid vector similarity + PostgreSQL full-text retrieval
 - Server-Sent Events (SSE) streaming
 - Docker and GitHub Actions CI
@@ -18,7 +19,7 @@ KnowFlow AI lets authenticated users upload knowledge documents, index them into
 
 - PDF, DOCX, and TXT extraction
 - Configurable chunk size and overlap
-- Embedding generation in batches
+- Local embedding generation in batches (no embedding API key)
 - Per-user document isolation and JWT authentication
 - Weighted hybrid retrieval (semantic + lexical)
 - Grounded answers with source labels and document/page references
@@ -30,9 +31,9 @@ No local installation is required to use a deployed instance. Open the hosted UR
 
 ## Configuration
 
-Copy `.env.example` into your deployment environment and configure `DATABASE_URL`, `OPENAI_API_KEY`, and a strong `JWT_SECRET`. The default embedding model is `text-embedding-3-small` with 1536 dimensions; the chat model is configurable through `OPENAI_CHAT_MODEL`.
+Configure `DATABASE_URL`, `GROQ_API_KEY`, and a strong `JWT_SECRET` in your deployment environment. The Groq chat model defaults to `openai/gpt-oss-20b`. Embeddings are generated locally by FastEmbed using `sentence-transformers/all-MiniLM-L6-v2`; no separate embedding API credential is required.
 
-**Cost notice:** PostgreSQL hosting and OpenAI API usage may be billable. Nothing is provisioned automatically. Review pricing and approve any paid services before deployment.
+**Cost notice:** Groq usage is subject to its current plan and limits. PostgreSQL hosting and Render hosting may be billable. Local embedding inference consumes backend CPU and memory. Nothing is provisioned automatically; review pricing and approve paid services before deployment.
 
 ## Run with Docker
 
