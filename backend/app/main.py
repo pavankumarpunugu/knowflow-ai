@@ -149,7 +149,7 @@ def _wikipedia_fallback(query: str, limit: int = 3) -> list[dict]:
                 continue
             url = "https://en.wikipedia.org/wiki/" + quote(title.replace(" ", "_"))
             snippet = re.sub(r"<[^>]+>", " ", item.get("snippet") or "")
-            snippet = re.sub(r"\\s+", " ", snippet).strip()
+            snippet = re.sub(r"\s+", " ", snippet).strip()
             if snippet:
                 results.append({"title": title, "url": url, "snippet": snippet[:1200]})
         return results
