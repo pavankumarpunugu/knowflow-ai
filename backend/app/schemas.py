@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 class RegisterRequest(BaseModel):
     email: EmailStr
@@ -26,7 +26,17 @@ class DocumentResponse(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
-    conversation_id: int | None = None
+    conversation_id: int | None = Field(default=None, ge=1)
+
+    @field_validator("question")
+    @classmethod
+    def normalize_question(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Question cannot be blank.")
+        if any(ord(char) < 32 and char not in "\n\t" for char in cleaned):
+            raise ValueError("Question contains unsupported control characters.")
+        return cleaned
 
 class ConversationCreate(BaseModel):
     title: str = Field(default="New chat", min_length=1, max_length=160)
