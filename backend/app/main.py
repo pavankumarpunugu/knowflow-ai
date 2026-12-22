@@ -157,7 +157,7 @@ def _wikipedia_fallback(query: str, limit: int = 3) -> list[dict]:
         return []
 
 
-def search_web(query: str, limit: int = 4) -> list[dict]:
+def search_web(query: str, limit: int = 6) -> list[dict]:
     """Search public sources only after consent; normalize typos and use a fallback provider."""
     normalized_query = normalize_web_query(query)
     try:
@@ -168,10 +168,15 @@ def search_web(query: str, limit: int = 4) -> list[dict]:
             url = (row.get("href") or row.get("url") or "").strip()
             title = (row.get("title") or "Web result").strip()
             body = (row.get("body") or row.get("snippet") or "").strip()
-            if not url.startswith(("https://", "http://")) or url in seen or not body:
+            if not url.startswith(("https://", "http://")) or url in seen or len(body) < 45:
+                continue
+            # Avoid filling the answer context with near-duplicate pages from one host.
+            from urllib.parse import urlparse
+            domain = (urlparse(url).hostname or "").lower().removeprefix("www.")
+            if not domain or sum(1 for item in results if (urlparse(item["url"]).hostname or "").lower().removeprefix("www.") == domain) >= 2:
                 continue
             seen.add(url)
-            results.append({"title": title[:300], "url": url, "snippet": body[:1200]})
+            results.append({"title": title[:300], "url": url, "snippet": body[:1600], "domain": domain})
             if len(results) >= limit:
                 break
         if results:
