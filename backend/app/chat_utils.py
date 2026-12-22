@@ -74,14 +74,14 @@ def is_unsafe_request(question: str) -> bool:
 
 def normalize_knowledge_query(question: str) -> str:
     """Remove conversational request wrappers while preserving the technical topic."""
-    text = re.sub(r"\\s+", " ", question.strip())
+    text = re.sub(r"\s+", " ", question.strip())
     patterns = (
-        r"^(?:please\\s+)?(?:can you\\s+)?(?:explain|describe|define)\\s+",
-        r"^(?:please\\s+)?(?:what|how)\\s+(?:does|do|is|are)\\s+",
-        r"^(?:please\\s+)?(?:tell me|give me)\\s+(?:about|the meaning of)\\s+",
+        r"^(?:please\s+)?(?:can you\s+)?(?:explain|describe|define)\s+",
+        r"^(?:please\s+)?(?:what|how)\s+(?:does|do|is|are)\s+",
+        r"^(?:please\s+)?(?:tell me|give me)\s+(?:about|the meaning of)\s+",
     )
     for pattern in patterns:
         text = re.sub(pattern, "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\\b(?:do|does)\\s*\\??$", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\\s+", " ", text).strip(" ?.!")
+    text = re.sub(r"\b(?:do|does)\s*\??$", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s+", " ", text).strip(" ?.!")
     return text or question.strip()
