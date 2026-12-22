@@ -49,7 +49,7 @@ def normalize_web_query(question: str) -> str:
     for wrong, right in corrections.items():
         padded = re.sub(rf"\b{re.escape(wrong)}\b", right, padded, flags=re.IGNORECASE)
     text = re.sub(r"\s+", " ", padded).strip()
-    text = re.sub(r"\bcapital city of\\b", "capital of", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bcapital city of\b", "capital of", text, flags=re.IGNORECASE)
     return text.rstrip(" ?.!")
 
 def is_web_consent(question: str) -> bool:
