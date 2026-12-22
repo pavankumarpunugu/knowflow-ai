@@ -1,6 +1,6 @@
 from app.chat_utils import (
     build_retrieval_query, is_greeting_message, is_web_consent, is_web_decline,
-    pending_web_query, is_unsafe_request, normalize_web_query,
+    pending_web_query, is_unsafe_request, normalize_web_query, normalize_knowledge_query,
 )
 
 
@@ -72,3 +72,17 @@ def test_normalize_knowledge_query_removes_explanation_wrappers():
     assert normalize_knowledge_query("what does DNS do?") == "DNS"
     assert normalize_knowledge_query("please explain encapsulation in python") == "encapsulation in python"
     assert normalize_knowledge_query("how do TCP and UDP differ?") == "TCP and UDP differ"
+
+
+
+def test_numbered_dns_question_normalizes_to_same_knowledge_topic():
+    assert normalize_knowledge_query("1. What does DNS do?") == "DNS"
+    assert normalize_knowledge_query("Explain DNS.") == "DNS"
+    assert normalize_knowledge_query("2) Explain DNS.") == "DNS"
+
+
+def test_factual_web_questions_normalize_to_search_subject():
+    assert normalize_web_query("What does DNS do?") == "DNS"
+    assert normalize_web_query("1. What does DNS do?") == "DNS"
+    assert normalize_web_query("Explain DNS.") == "DNS"
+    assert normalize_web_query("Who invented the mobile phone?") == "Who invented the mobile phone"
