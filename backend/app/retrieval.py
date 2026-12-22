@@ -17,4 +17,10 @@ def retrieve(db: Session, owner_id: int, question: str, limit: int = 6):
       FROM candidates ORDER BY hybrid_score DESC LIMIT :limit
     """)
     rows = db.execute(sql, {"embedding":vector_literal,"query":question,"owner_id":owner_id,"limit":limit}).mappings().all()
-    return [dict(row) for row in rows]
+    # Do not pass arbitrary nearest-neighbour chunks to the model as evidence.
+    # Keep only candidates with meaningful semantic or lexical relevance.
+    return [
+        dict(row) for row in rows
+        if float(row["semantic_score"] or 0) >= 0.42
+        or float(row["lexical_score"] or 0) >= 0.10
+    ]
