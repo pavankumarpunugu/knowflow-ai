@@ -14,7 +14,7 @@ from .security import hash_password, verify_password, create_access_token, get_c
 from .ingestion import extract_text, chunk_pages
 from .ai import embed_texts, answer_stream
 from .retrieval import retrieve
-from .chat_utils import is_greeting_message, build_retrieval_query, pending_web_query, is_web_consent, is_unsafe_request, normalize_web_query
+from .chat_utils import is_greeting_message, build_retrieval_query, pending_web_query, is_web_consent, is_web_decline, is_unsafe_request, normalize_web_query
 from ddgs import DDGS
 from urllib.parse import urlencode, quote
 from urllib.request import Request, urlopen
@@ -202,12 +202,14 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
         ).all()
         history = [{"role": item.role, "content": item.content[:2500]} for item in reversed(previous_rows)]
         consented_query = pending_web_query(history) if is_web_consent(payload.question) else None
+        declined_web_query = pending_web_query(history) if is_web_decline(payload.question) else None
         web_mode = bool(consented_query)
+        declined_web = bool(declined_web_query)
         query_for_answer = consented_query or payload.question
         has_documents = db.scalar(select(Document.id).where(Document.owner_id == user.id).limit(1)) is not None
         retrieval_query = build_retrieval_query(payload.question, history)
         # Web search is strictly opt-in and only follows an explicit offer in this conversation.
-        matches = retrieve(db, user.id, retrieval_query) if has_documents and not is_greeting and not unsafe_request and not web_mode else []
+        matches = retrieve(db, user.id, retrieval_query) if has_documents and not is_greeting and not unsafe_request and not web_mode and not declined_web else []
         context_parts, sources, seen_chunks = [], [], set()
         for match in matches:
             chunk_key = (match["document_id"], match["page_number"])
@@ -237,6 +239,9 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
         elif is_greeting:
             stream = None
             fixed_answer = "Hello! I can answer questions using your Knowledge Base. What would you like to find?"
+        elif declined_web:
+            stream = None
+            fixed_answer = "No problem — I’ll keep this conversation within your Knowledge Base. You can rephrase your question or ask me something else whenever you’re ready."
         elif web_mode and not sources:
             stream = None
             fixed_answer = "I couldn't retrieve a reliable result from the available web sources just now. Please try again in a moment or rephrase your question."
