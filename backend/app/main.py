@@ -1,10 +1,11 @@
 import json
-from pathlib import Path
+import logging
 from fastapi import FastAPI, Depends, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 import re
 from .config import settings
 from .database import get_db, initialize_database
@@ -16,9 +17,11 @@ from .ai import embed_texts, answer_stream
 from .retrieval import retrieve
 from .chat_utils import is_greeting_message, build_retrieval_query, pending_web_query, is_web_consent, is_web_decline, is_unsafe_request, normalize_web_query, normalize_knowledge_query
 from ddgs import DDGS
-from urllib.parse import urlencode, quote
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from openai import RateLimitError
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="KnowFlow AI API", version="0.1.0", description="Source-grounded enterprise RAG assistant")
 app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
@@ -38,7 +41,11 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         raise HTTPException(409, "An account with this email already exists.")
     user = User(email=email, password_hash=hash_password(payload.password))
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "An account with this email already exists.")
     db.refresh(user)
     return TokenResponse(access_token=create_access_token(user.id))
 
@@ -47,6 +54,10 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(401, "Incorrect email or password.")
+    from .security import password_hash_needs_upgrade
+    if password_hash_needs_upgrade(user.password_hash):
+        user.password_hash = hash_password(payload.password)
+        db.commit()
     return TokenResponse(access_token=create_access_token(user.id))
 
 @app.get("/api/auth/me", response_model=UserResponse)
@@ -76,13 +87,25 @@ async def upload_document(file: UploadFile = File(...), user: User = Depends(get
         raise HTTPException(400, str(exc))
     except Exception as exc:
         raise HTTPException(502, f"Document processing failed: {str(exc)[:160]}")
-    document = Document(owner_id=user.id, filename=filename, content_type=file.content_type or "application/octet-stream", chunk_count=len(pieces))
-    db.add(document)
-    db.flush()
-    db.add_all([Chunk(document_id=document.id, chunk_index=i, page_number=page, content=piece, embedding=vector)
-                for i, ((page, piece), vector) in enumerate(zip(pieces, vectors))])
-    db.commit()
-    db.refresh(document)
+    document = Document(
+        owner_id=user.id,
+        filename=filename[:255],
+        content_type=(file.content_type or "application/octet-stream")[:120],
+        chunk_count=len(pieces),
+    )
+    try:
+        db.add(document)
+        db.flush()
+        db.add_all([
+            Chunk(document_id=document.id, chunk_index=i, page_number=page, content=piece, embedding=vector)
+            for i, ((page, piece), vector) in enumerate(zip(pieces, vectors))
+        ])
+        db.commit()
+        db.refresh(document)
+    except Exception:
+        db.rollback()
+        logger.exception("Document persistence failed for user_id=%s", user.id)
+        raise HTTPException(500, "The document was processed but could not be saved. Please retry.")
     return document
 
 @app.delete("/api/documents/{document_id}", status_code=204)
@@ -322,8 +345,9 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             503,
             "The AI provider is temporarily rate-limited. Please wait and retry. Your uploaded documents and Knowledge Base are unchanged.",
         )
-    except Exception as exc:
-        raise HTTPException(502, f"Knowledge Base processing failed: {str(exc)[:160]}")
+    except Exception:
+        logger.exception("Chat request preparation failed for user_id=%s", user.id)
+        raise HTTPException(502, "Knowledge Base processing failed. Please retry in a moment.")
 
     def events():
         yield "event: conversation\ndata: " + json.dumps({"conversation_id": conversation_id}) + "\n\n"
