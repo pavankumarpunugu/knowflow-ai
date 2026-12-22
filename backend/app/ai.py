@@ -60,6 +60,5 @@ def answer_stream(question: str, context: str, history: list[dict] | None = None
         model=settings.groq_chat_model,
         stream=True,
         reasoning_effort="medium",
-        include_reasoning=False,
         messages=messages,
     )
