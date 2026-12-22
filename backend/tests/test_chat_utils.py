@@ -64,3 +64,11 @@ def test_web_query_removes_natural_language_search_wrappers():
     assert normalize_web_query("search in web about encapsulation in python?") == "encapsulation in python"
     assert normalize_web_query("please search the web for Python decorators") == "Python decorators"
     assert normalize_web_query("look up web about Python classes") == "Python classes"
+
+
+def test_normalize_knowledge_query_removes_explanation_wrappers():
+    from app.chat_utils import normalize_knowledge_query
+    assert normalize_knowledge_query("explain dns?") == "dns"
+    assert normalize_knowledge_query("what does DNS do?") == "DNS"
+    assert normalize_knowledge_query("please explain encapsulation in python") == "encapsulation in python"
+    assert normalize_knowledge_query("how do TCP and UDP differ?") == "TCP and UDP differ"
