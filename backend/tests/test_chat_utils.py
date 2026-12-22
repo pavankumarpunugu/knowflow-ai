@@ -98,6 +98,6 @@ def test_self_contained_explanation_questions_do_not_inherit_previous_topic():
 
 def test_referential_followups_still_inherit_previous_topic():
     history = [{"role": "user", "content": "Explain DNS"}]
-    assert build_retrieval_query("Explain that in simple terms", history) == "Explain DNS\\nExplain that in simple terms"
-    assert build_retrieval_query("give an example", history) == "Explain DNS\\ngive an example"
-    assert build_retrieval_query("What does it do?", history) == "Explain DNS\\nWhat does it do?"
+    assert build_retrieval_query("Explain that in simple terms", history) == "Explain DNS\nExplain that in simple terms"
+    assert build_retrieval_query("give an example", history) == "Explain DNS\ngive an example"
+    assert build_retrieval_query("What does it do?", history) == "Explain DNS\nWhat does it do?"
