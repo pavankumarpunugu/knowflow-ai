@@ -24,7 +24,12 @@ def client() -> OpenAI:
 def answer_stream(question: str, context: str, history: list[dict] | None = None, source_mode: str = "documents"):
     if source_mode == "web":
         evidence_name = "WEB SEARCH RESULTS explicitly requested by the user"
-        grounding_rule = "Answer only from the supplied web excerpts. Clearly state that these are web-sourced findings, not uploaded-document content."
+        grounding_rule = (
+            "Answer only from the supplied web excerpts. Clearly state that these are web-sourced findings, not uploaded-document content. "
+            "Assess source relevance and reliability before using a claim; prefer primary or authoritative sources over aggregators and snippets. "
+            "Distinguish confirmed facts from claims, identify conflicting or outdated evidence, and state when the supplied results are insufficient. "
+            "Do not fill gaps from model knowledge. Cite each material claim with the exact [W#] label and never invent source details."
+        )
     else:
         evidence_name = "CURRENT UPLOADED-DOCUMENT EXCERPTS"
         grounding_rule = "Answer only from the supplied uploaded-document excerpts. Never use outside knowledge, assumptions, memory, or web information."
@@ -59,6 +64,6 @@ def answer_stream(question: str, context: str, history: list[dict] | None = None
     return client().chat.completions.create(
         model=settings.groq_chat_model,
         stream=True,
-        reasoning_effort="medium",
+        reasoning_effort="low" if source_mode == "web" else "medium",
         messages=messages,
     )
