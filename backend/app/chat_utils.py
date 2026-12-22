@@ -9,6 +9,10 @@ _WEB_CONSENT = re.compile(
     r"^(?:yes(?:[, ]+please)?|sure|okay|ok|go ahead|search the web|please search|find it online|use the web)[.!?\s]*$",
     re.IGNORECASE,
 )
+_WEB_DECLINE = re.compile(
+    r"^(?:no(?:[, ]+(?:thanks|thank you))?|no thanks|no thank you|stay in (?:the )?knowledge base|knowledge base only|don't search|do not search|skip web search)[.!?\s]*$",
+    re.IGNORECASE,
+)
 _UNSAFE_REQUEST = re.compile(
     r"\b(?:make|build|write|create|deploy|give me instructions? (?:to|for)|how to)\b.{0,100}\b(?:malware|ransomware|keylogger|credential stealer|phishing kit|ddos attack|bomb|explosive device|poison (?:someone|people)|evade law enforcement|steal credentials|bypass authentication on someone else's|exploit a real target)\b",
     re.IGNORECASE,
@@ -54,6 +58,9 @@ def normalize_web_query(question: str) -> str:
 
 def is_web_consent(question: str) -> bool:
     return bool(_WEB_CONSENT.fullmatch(question.strip()))
+
+def is_web_decline(question: str) -> bool:
+    return bool(_WEB_DECLINE.fullmatch(question.strip()))
 
 def is_unsafe_request(question: str) -> bool:
     return bool(_UNSAFE_REQUEST.search(question))
