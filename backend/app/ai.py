@@ -64,6 +64,6 @@ def answer_stream(question: str, context: str, history: list[dict] | None = None
     return client().chat.completions.create(
         model=settings.groq_chat_model,
         stream=True,
-        reasoning_effort="low" if source_mode == "web" else "medium",
+        reasoning_effort="medium",
         messages=messages,
     )
