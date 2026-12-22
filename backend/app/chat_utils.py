@@ -6,7 +6,7 @@ _FOLLOW_UP = re.compile(
     re.IGNORECASE,
 )
 _WEB_CONSENT = re.compile(
-    r"^(?:yes(?:[, ]+please)?|sure|okay|ok|go ahead|search the web|please search|find it online|use the web)[.!?\s]*$",
+    r"^(?:yes(?:[, ]+please)?|yes[, ]+search (?:the )?web|sure|okay|ok|go ahead|search the web|please search|find it online|use the web)[.!?\s]*$",
     re.IGNORECASE,
 )
 _WEB_DECLINE = re.compile(
