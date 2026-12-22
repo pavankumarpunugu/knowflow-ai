@@ -5,6 +5,14 @@ _FOLLOW_UP = re.compile(
     r"^(?:(?:and|also)\s+)?(?:what about|how about|why|how|explain|elaborate|give|show|provide|can you|could you|tell me more|what does that|what is that|what are those|why is that|how does that|does it|is it|are they|more on|continue|go on)\b",
     re.IGNORECASE,
 )
+_WEB_CONSENT = re.compile(
+    r"^(?:yes|yes please|sure|okay|ok|go ahead|search the web|please search|find it online|use the web)[.!?\s]*$",
+    re.IGNORECASE,
+)
+_UNSAFE_REQUEST = re.compile(
+    r"\b(?:make|build|write|create|deploy|give me instructions? (?:to|for)|how to)\b.{0,100}\b(?:malware|ransomware|keylogger|credential stealer|phishing kit|ddos attack|bomb|explosive device|poison (?:someone|people)|evade law enforcement|steal credentials|bypass authentication on someone else's|exploit a real target)\b",
+    re.IGNORECASE,
+)
 
 def is_greeting_message(question: str) -> bool:
     """Return True for short conversational greetings that need no retrieval."""
@@ -17,3 +25,20 @@ def build_retrieval_query(question: str, history: list[dict] | None = None) -> s
     if previous_user and _FOLLOW_UP.match(question.strip()):
         return f"{previous_user}\n{question}"
     return question
+
+def pending_web_query(history: list[dict] | None) -> str | None:
+    """Return the last unanswered question only if the assistant explicitly offered web search."""
+    rows = history or []
+    if len(rows) < 2 or rows[-1].get("role") != "assistant":
+        return None
+    previous = rows[-1].get("content", "").lower()
+    if "would you like me to search the web" not in previous:
+        return None
+    return next((item.get("content", "").strip() for item in reversed(rows[:-1])
+                 if item.get("role") == "user" and item.get("content", "").strip()), None)
+
+def is_web_consent(question: str) -> bool:
+    return bool(_WEB_CONSENT.fullmatch(question.strip()))
+
+def is_unsafe_request(question: str) -> bool:
+    return bool(_UNSAFE_REQUEST.search(question))
