@@ -166,7 +166,7 @@ def _wikipedia_fallback(query: str, limit: int = 3) -> list[dict]:
         results = []
         for item in sorted(pages.values(), key=lambda page: page.get("index", 999)):
             title = (item.get("title") or "").strip()
-            extract = re.sub(r"\\s+", " ", (item.get("extract") or "")).strip()
+            extract = re.sub(r"\s+", " ", (item.get("extract") or "")).strip()
             url = (item.get("fullurl") or "").strip()
             if title and extract and url.startswith("https://"):
                 results.append({
