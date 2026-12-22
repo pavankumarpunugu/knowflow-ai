@@ -96,4 +96,5 @@ def normalize_knowledge_query(question: str) -> str:
         text = re.sub(pattern, "", text, flags=re.IGNORECASE)
     text = re.sub(r"\b(?:do|does)\s*\??$", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\s+", " ", text).strip(" ?.!")
+    text = re.sub(r"\s+used\s+for$", "", text, flags=re.IGNORECASE)
     return text or question.strip()
