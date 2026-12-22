@@ -79,6 +79,8 @@ def test_numbered_dns_question_normalizes_to_same_knowledge_topic():
     assert normalize_knowledge_query("1. What does DNS do?") == "DNS"
     assert normalize_knowledge_query("Explain DNS.") == "DNS"
     assert normalize_knowledge_query("2) Explain DNS.") == "DNS"
+    assert normalize_knowledge_query("What is DNS used for?") == "DNS"
+    assert normalize_knowledge_query("3. What is DNS used for?") == "DNS"
 
 
 def test_factual_web_questions_normalize_to_search_subject():
