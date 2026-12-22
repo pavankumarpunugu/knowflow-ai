@@ -22,8 +22,10 @@ KnowFlow AI lets authenticated users upload knowledge documents, index them into
 - Local embedding generation in batches (no embedding API key)
 - Per-user document isolation and JWT authentication
 - Weighted hybrid retrieval (semantic + lexical)
-- Grounded answers with source labels and document/page references
-- Streaming responses, document library, and deletion
+- Grounded answers combining private document retrieval with live web search
+- Cited document and web references with clickable source links
+- Persistent per-user conversation history with new chats, reopen, rename, and delete
+- Markdown-rendered streaming responses, document library, and deletion
 
 ## Cloud-first usage
 
