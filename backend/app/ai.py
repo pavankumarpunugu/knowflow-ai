@@ -42,7 +42,7 @@ def answer_stream(question: str, context: str, history: list[dict] | None = None
             messages.append({"role": role, "content": content[:2500]})
     messages.append({
         "role": "user",
-        "content": f"CURRENT UPLOADED DOCUMENT EXCERPTS:\\n{context}\\n\\nCURRENT QUESTION:\\n{question}"
+        "content": f"CURRENT UPLOADED DOCUMENT EXCERPTS:\n{context}\n\nCURRENT QUESTION:\n{question}"
     })
     return client().chat.completions.create(
         model=settings.groq_chat_model,
