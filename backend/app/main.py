@@ -151,16 +151,19 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
         web_results = search_web(payload.question)
         if not matches and not web_results:
             raise HTTPException(503, "Neither indexed documents nor web search returned usable results. Please try again.")
-        context_parts, sources, seen_chunks = [], [], set()
+        context_parts, sources, seen_chunks, seen_web_urls = [], [], set(), set()
         for match in matches:
-            normalized = " ".join(match["content"].lower().split())
-            if normalized in seen_chunks:
+            chunk_key = (match["document_id"], match["page_number"])
+            if chunk_key in seen_chunks:
                 continue
-            seen_chunks.add(normalized)
+            seen_chunks.add(chunk_key)
             label = "S" + str(1 + sum(1 for source in sources if source["kind"] == "document"))
             context_parts.append(f"[{label}] DOCUMENT: {match['filename']} (page {match['page_number'] or 'n/a'}): {match['content']}")
             sources.append({"label": label, "kind": "document", "document": match["filename"], "page": match["page_number"], "document_id": match["document_id"]})
         for item in web_results:
+            if item["url"] in seen_web_urls:
+                continue
+            seen_web_urls.add(item["url"])
             label = "W" + str(1 + sum(1 for source in sources if source["kind"] == "web"))
             context_parts.append(f"[{label}] WEB: {item['title']} | {item['url']} | {item['snippet']}")
             sources.append({"label": label, "kind": "web", "document": "Web result", "page": None, "document_id": 0, "title": item["title"], "url": item["url"], "snippet": item["snippet"]})
