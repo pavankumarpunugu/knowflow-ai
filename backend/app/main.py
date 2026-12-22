@@ -374,14 +374,24 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             yield "event: done\ndata: {}\n\n"
         except RateLimitError:
             db.rollback()
-            yield "event: error\ndata: " + json.dumps({
-                "message": "The AI provider has reached its rate limit. Please wait for the quota to reset, then retry. Your documents and saved chats are unchanged."
-            }) + "\n\n"
+            error_message = "The AI provider has reached its rate limit. Please wait for the quota to reset, then retry. Your documents are unchanged and your question remains in chat history."
+            try:
+                db.add(ChatMessage(conversation_id=conversation_id, role="assistant", content=error_message, sources_json="[]"))
+                db.commit()
+            except Exception:
+                db.rollback()
+                logger.exception("Could not persist rate-limit message for conversation_id=%s", conversation_id)
+            yield "event: error\ndata: " + json.dumps({"message": error_message}) + "\n\n"
         except Exception:
             db.rollback()
-            yield "event: error\ndata: " + json.dumps({
-                "message": "The assistant could not complete this answer. Please retry in a moment. Your documents are unchanged."
-            }) + "\n\n"
+            error_message = "The assistant could not complete this answer. Please retry in a moment. Your documents are unchanged."
+            try:
+                db.add(ChatMessage(conversation_id=conversation_id, role="assistant", content=error_message, sources_json="[]"))
+                db.commit()
+            except Exception:
+                db.rollback()
+                logger.exception("Could not persist stream error for conversation_id=%s", conversation_id)
+            yield "event: error\ndata: " + json.dumps({"message": error_message}) + "\n\n"
 
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
