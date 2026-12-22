@@ -26,3 +26,10 @@ class DocumentResponse(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=2000)
+    conversation_id: int | None = None
+
+class ConversationCreate(BaseModel):
+    title: str = Field(default="New chat", min_length=1, max_length=160)
+
+class ConversationRename(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
