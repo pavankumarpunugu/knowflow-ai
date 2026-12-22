@@ -239,7 +239,7 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
                         yield "data: " + json.dumps({"token": delta}) + "\n\n"
             answer_text = "".join(answer_parts)
             cited = set(re.findall(r"\b[SW]\d+\b", answer_text))
-            cited_sources = [source for source in sources if source["label"] in cited]
+            cited_sources = [source for source in sources if source["label"] in cited] or sources
             source_json = json.dumps(cited_sources)
             db.add(ChatMessage(conversation_id=conversation_id, role="assistant", content=answer_text, sources_json=source_json))
             db.commit()
