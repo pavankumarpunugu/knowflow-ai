@@ -7,8 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .config import settings
 from .database import get_db, initialize_database
-from .models import User, Document, Chunk
-from .schemas import RegisterRequest, LoginRequest, TokenResponse, UserResponse, DocumentResponse, AskRequest
+from .models import User, Document, Chunk, Conversation, ChatMessage
+from .schemas import RegisterRequest, LoginRequest, TokenResponse, UserResponse, DocumentResponse, AskRequest, ConversationCreate, ConversationRename
 from .security import hash_password, verify_password, create_access_token, get_current_user
 from .ingestion import extract_text, chunk_pages
 from .ai import embed_texts, answer_stream
@@ -87,9 +87,57 @@ def delete_document(document_id: int, user: User = Depends(get_current_user), db
     db.delete(document)
     db.commit()
 
+@app.get("/api/conversations")
+def list_conversations(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Conversation).where(Conversation.owner_id == user.id).order_by(Conversation.updated_at.desc())).all()
+    return [{"id": row.id, "title": row.title, "created_at": row.created_at, "updated_at": row.updated_at} for row in rows]
+
+@app.post("/api/conversations", status_code=201)
+def create_conversation(payload: ConversationCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    conversation = Conversation(owner_id=user.id, title=payload.title.strip() or "New chat")
+    db.add(conversation)
+    db.commit()
+    db.refresh(conversation)
+    return {"id": conversation.id, "title": conversation.title, "created_at": conversation.created_at, "updated_at": conversation.updated_at}
+
+@app.get("/api/conversations/{conversation_id}")
+def get_conversation(conversation_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    conversation = db.scalar(select(Conversation).where(Conversation.id == conversation_id, Conversation.owner_id == user.id))
+    if not conversation:
+        raise HTTPException(404, "Conversation not found.")
+    messages = db.scalars(select(ChatMessage).where(ChatMessage.conversation_id == conversation.id).order_by(ChatMessage.created_at, ChatMessage.id)).all()
+    return {"id": conversation.id, "title": conversation.title, "created_at": conversation.created_at, "updated_at": conversation.updated_at, "messages": [{"id": m.id, "role": m.role, "content": m.content, "sources": json.loads(m.sources_json or "[]"), "created_at": m.created_at} for m in messages]}
+
+@app.patch("/api/conversations/{conversation_id}")
+def rename_conversation(conversation_id: int, payload: ConversationRename, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    conversation = db.scalar(select(Conversation).where(Conversation.id == conversation_id, Conversation.owner_id == user.id))
+    if not conversation:
+        raise HTTPException(404, "Conversation not found.")
+    conversation.title = payload.title.strip()
+    db.commit()
+    db.refresh(conversation)
+    return {"id": conversation.id, "title": conversation.title, "created_at": conversation.created_at, "updated_at": conversation.updated_at}
+
+@app.delete("/api/conversations/{conversation_id}", status_code=204)
+def delete_conversation(conversation_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    conversation = db.scalar(select(Conversation).where(Conversation.id == conversation_id, Conversation.owner_id == user.id))
+    if not conversation:
+        raise HTTPException(404, "Conversation not found.")
+    db.delete(conversation)
+    db.commit()
+
 @app.post("/api/chat/stream")
 def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     try:
+        conversation = None
+        if payload.conversation_id is not None:
+            conversation = db.scalar(select(Conversation).where(Conversation.id == payload.conversation_id, Conversation.owner_id == user.id))
+            if not conversation:
+                raise HTTPException(404, "Conversation not found.")
+        else:
+            conversation = Conversation(owner_id=user.id, title=payload.question.strip()[:72] or "New chat")
+            db.add(conversation)
+            db.flush()
         matches = retrieve(db, user.id, payload.question)
         if not matches:
             raise HTTPException(404, "No indexed document content is available yet.")
@@ -98,6 +146,12 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             label = f"S{index}"
             context_parts.append(f"[{label}] {match['filename']} (page {match['page_number'] or 'n/a'}): {match['content']}")
             sources.append({"label": label, "document": match["filename"], "page": match["page_number"], "document_id": match["document_id"]})
+        db.add(ChatMessage(conversation_id=conversation.id, role="user", content=payload.question, sources_json="[]"))
+        from datetime import datetime, timezone
+        conversation.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        conversation_id = conversation.id
+        source_json = json.dumps(sources)
         stream = answer_stream(payload.question, "\n\n".join(context_parts))
     except HTTPException:
         raise
@@ -105,15 +159,21 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
         raise HTTPException(502, f"Retrieval could not be completed: {str(exc)[:160]}")
 
     def events():
-        yield f"event: sources\ndata: {json.dumps(sources)}\n\n"
+        yield "event: conversation\ndata: " + json.dumps({"conversation_id": conversation_id}) + "\n\n"
+        yield "event: sources\ndata: " + source_json + "\n\n"
+        answer_parts = []
         try:
             for event in stream:
                 delta = event.choices[0].delta.content if event.choices else None
                 if delta:
-                    yield f"data: {json.dumps({'token': delta})}\n\n"
+                    answer_parts.append(delta)
+                    yield "data: " + json.dumps({"token": delta}) + "\n\n"
+            db.add(ChatMessage(conversation_id=conversation_id, role="assistant", content="".join(answer_parts), sources_json=source_json))
+            db.commit()
             yield "event: done\ndata: {}\n\n"
         except Exception as exc:
-            yield f"event: error\ndata: {json.dumps({'message': str(exc)[:160]})}\n\n"
+            db.rollback()
+            yield "event: error\ndata: " + json.dumps({"message": str(exc)[:160]}) + "\n\n"
 
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
