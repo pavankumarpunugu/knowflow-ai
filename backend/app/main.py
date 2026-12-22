@@ -5,7 +5,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from ddgs import DDGS
 import re
 from .config import settings
 from .database import get_db, initialize_database
@@ -128,13 +127,6 @@ def delete_conversation(conversation_id: int, user: User = Depends(get_current_u
     db.delete(conversation)
     db.commit()
 
-def search_web(query: str, limit: int = 4):
-    try:
-        results = DDGS(timeout=6).text(query, max_results=limit)
-        return [{"title": item.get("title", "Web result"), "url": item.get("href") or item.get("url"), "snippet": item.get("body", "")} for item in results if item.get("href") or item.get("url")]
-    except Exception:
-        return []
-
 @app.post("/api/chat/stream")
 def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     try:
@@ -148,11 +140,8 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             db.add(conversation)
             db.flush()
         matches = retrieve(db, user.id, payload.question)
-        web_results = search_web(payload.question)
         is_greeting = bool(re.fullmatch(r"(hi|hello|hey|good morning|good afternoon|good evening|how are you|thanks|thank you)[.!?\s]*", payload.question.strip().lower()))
-        if not matches and not web_results and not is_greeting:
-            raise HTTPException(503, "Neither indexed documents nor web search returned usable results. Please try again.")
-        context_parts, sources, seen_chunks, seen_web_urls = [], [], set(), set()
+        context_parts, sources, seen_chunks = [], [], set()
         for match in matches:
             chunk_key = (match["document_id"], match["page_number"])
             if chunk_key in seen_chunks:
@@ -160,14 +149,7 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             seen_chunks.add(chunk_key)
             label = "S" + str(1 + sum(1 for source in sources if source["kind"] == "document"))
             context_parts.append(f"[{label}] DOCUMENT: {match['filename']} (page {match['page_number'] or 'n/a'}): {match['content']}")
-            sources.append({"label": label, "kind": "document", "document": match["filename"], "page": match["page_number"], "document_id": match["document_id"]})
-        for item in web_results:
-            if item["url"] in seen_web_urls:
-                continue
-            seen_web_urls.add(item["url"])
-            label = "W" + str(1 + sum(1 for source in sources if source["kind"] == "web"))
-            context_parts.append(f"[{label}] WEB: {item['title']} | {item['url']} | {item['snippet']}")
-            sources.append({"label": label, "kind": "web", "document": "Web result", "page": None, "document_id": 0, "title": item["title"], "url": item["url"], "snippet": item["snippet"]})
+            sources.append({"label": label, "kind": "document", "document": match["filename"], "page": match["page_number"], "document_id": match["document_id"], "snippet": match["content"]})
         db.add(ChatMessage(conversation_id=conversation.id, role="user", content=payload.question, sources_json="[]"))
         if conversation.title == "New chat":
             conversation.title = payload.question.strip()[:72] or "New chat"
@@ -176,7 +158,15 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
         db.commit()
         conversation_id = conversation.id
         source_json = json.dumps(sources)
-        stream = answer_stream(payload.question, "\n\n".join(context_parts))
+        if is_greeting:
+            stream = None
+            fixed_answer = "Hello! I can answer questions using the documents in your Knowledge library. What would you like to find?"
+        elif not matches:
+            stream = None
+            fixed_answer = "This information is not available in your uploaded documents."
+        else:
+            fixed_answer = None
+            stream = answer_stream(payload.question, "\n\n".join(context_parts))
     except HTTPException:
         raise
     except Exception as exc:
@@ -186,16 +176,18 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
         yield "event: conversation\ndata: " + json.dumps({"conversation_id": conversation_id}) + "\n\n"
         answer_parts = []
         try:
-            for event in stream:
-                delta = event.choices[0].delta.content if event.choices else None
-                if delta:
-                    answer_parts.append(delta)
-                    yield "data: " + json.dumps({"token": delta}) + "\n\n"
+            if fixed_answer is not None:
+                answer_parts.append(fixed_answer)
+                yield "data: " + json.dumps({"token": fixed_answer}) + "\n\n"
+            else:
+                for event in stream:
+                    delta = event.choices[0].delta.content if event.choices else None
+                    if delta:
+                        answer_parts.append(delta)
+                        yield "data: " + json.dumps({"token": delta}) + "\n\n"
             answer_text = "".join(answer_parts)
             cited = set(re.findall(r"\b[SW]\d+\b", answer_text))
             cited_sources = [source for source in sources if source["label"] in cited]
-            if not cited_sources:
-                cited_sources = sources
             source_json = json.dumps(cited_sources)
             db.add(ChatMessage(conversation_id=conversation_id, role="assistant", content=answer_text, sources_json=source_json))
             db.commit()
