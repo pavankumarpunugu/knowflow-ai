@@ -8,6 +8,7 @@ export const token = {
 }
 
 function errorMessage(body: any, fallback: string) {
+  if (typeof body?.message === 'string' && body.message.trim()) return body.message
   const detail = body?.detail
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail)) {
