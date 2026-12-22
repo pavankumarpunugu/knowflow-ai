@@ -11,6 +11,7 @@ def test_greetings_are_case_insensitive_and_allow_punctuation():
 def test_short_follow_up_reuses_previous_user_topic():
     history = [{"role": "user", "content": "Explain Python decorators"}]
     assert build_retrieval_query("give an example", history) == "Explain Python decorators\ngive an example"
+    assert build_retrieval_query("What is AI?", history) == "What is AI?"
 
 
 def test_standalone_question_is_not_changed():
