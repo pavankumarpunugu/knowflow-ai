@@ -83,21 +83,22 @@ def chunk_pages(pages: list[tuple[int, str]], size: int, overlap: int) -> list[t
         raise ValueError("Invalid chunk size/overlap configuration.")
     chunks: list[tuple[int, str]] = []
     for page, raw in pages:
-        normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
-        paragraphs = [" ".join(part.split()) for part in normalized.split("\n") if part.strip()]
+        normalized = raw.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+        paragraphs = [" ".join(part.split()) for part in normalized.split("\\n") if part.strip()]
         current = ""
         for paragraph in paragraphs:
-            pieces = _split_long_text(paragraph, size, overlap) if len(paragraph) > size else [paragraph]
-            for piece in pieces:
-                candidate = f"{current}\n{piece}".strip() if current else piece
-                if current and len(candidate) > size:
+            if len(paragraph) > size:
+                if current:
                     chunks.append((page, current))
-                    tail = current[-overlap:].strip() if overlap else ""
-                    current = f"{tail} {piece}".strip() if tail else piece
-                    if len(current) > size:
-                        current = current[:size].rsplit(" ", 1)[0]
-                else:
-                    current = candidate
+                    current = ""
+                chunks.extend((page, part) for part in _split_long_text(paragraph, size, overlap))
+                continue
+            candidate = f"{current}\\n{paragraph}".strip() if current else paragraph
+            if current and len(candidate) > size:
+                chunks.append((page, current))
+                current = paragraph
+            else:
+                current = candidate
         if current:
             chunks.append((page, current))
     return chunks
