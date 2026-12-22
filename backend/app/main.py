@@ -165,6 +165,8 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             context_parts.append(f"[{label}] WEB: {item['title']} | {item['url']} | {item['snippet']}")
             sources.append({"label": label, "kind": "web", "document": "Web result", "page": None, "document_id": 0, "title": item["title"], "url": item["url"], "snippet": item["snippet"]})
         db.add(ChatMessage(conversation_id=conversation.id, role="user", content=payload.question, sources_json="[]"))
+        if conversation.title == "New chat":
+            conversation.title = payload.question.strip()[:72] or "New chat"
         from datetime import datetime, timezone
         conversation.updated_at = datetime.now(timezone.utc)
         db.commit()
