@@ -5,6 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from ddgs import DDGS
+import re
 from .config import settings
 from .database import get_db, initialize_database
 from .models import User, Document, Chunk, Conversation, ChatMessage
@@ -126,6 +128,13 @@ def delete_conversation(conversation_id: int, user: User = Depends(get_current_u
     db.delete(conversation)
     db.commit()
 
+def search_web(query: str, limit: int = 4):
+    try:
+        results = DDGS(timeout=6).text(query, max_results=limit)
+        return [{"title": item.get("title", "Web result"), "url": item.get("href") or item.get("url"), "snippet": item.get("body", "")} for item in results if item.get("href") or item.get("url")]
+    except Exception:
+        return []
+
 @app.post("/api/chat/stream")
 def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     try:
@@ -139,13 +148,22 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             db.add(conversation)
             db.flush()
         matches = retrieve(db, user.id, payload.question)
-        if not matches:
-            raise HTTPException(404, "No indexed document content is available yet.")
-        context_parts, sources = [], []
-        for index, match in enumerate(matches, 1):
-            label = f"S{index}"
-            context_parts.append(f"[{label}] {match['filename']} (page {match['page_number'] or 'n/a'}): {match['content']}")
-            sources.append({"label": label, "document": match["filename"], "page": match["page_number"], "document_id": match["document_id"]})
+        web_results = search_web(payload.question)
+        if not matches and not web_results:
+            raise HTTPException(503, "Neither indexed documents nor web search returned usable results. Please try again.")
+        context_parts, sources, seen_chunks = [], [], set()
+        for match in matches:
+            normalized = " ".join(match["content"].lower().split())
+            if normalized in seen_chunks:
+                continue
+            seen_chunks.add(normalized)
+            label = "S" + str(1 + sum(1 for source in sources if source["kind"] == "document"))
+            context_parts.append(f"[{label}] DOCUMENT: {match['filename']} (page {match['page_number'] or 'n/a'}): {match['content']}")
+            sources.append({"label": label, "kind": "document", "document": match["filename"], "page": match["page_number"], "document_id": match["document_id"]})
+        for item in web_results:
+            label = "W" + str(1 + sum(1 for source in sources if source["kind"] == "web"))
+            context_parts.append(f"[{label}] WEB: {item['title']} | {item['url']} | {item['snippet']}")
+            sources.append({"label": label, "kind": "web", "document": "Web result", "page": None, "document_id": 0, "title": item["title"], "url": item["url"], "snippet": item["snippet"]})
         db.add(ChatMessage(conversation_id=conversation.id, role="user", content=payload.question, sources_json="[]"))
         from datetime import datetime, timezone
         conversation.updated_at = datetime.now(timezone.utc)
@@ -160,7 +178,6 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
 
     def events():
         yield "event: conversation\ndata: " + json.dumps({"conversation_id": conversation_id}) + "\n\n"
-        yield "event: sources\ndata: " + source_json + "\n\n"
         answer_parts = []
         try:
             for event in stream:
@@ -168,8 +185,15 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
                 if delta:
                     answer_parts.append(delta)
                     yield "data: " + json.dumps({"token": delta}) + "\n\n"
-            db.add(ChatMessage(conversation_id=conversation_id, role="assistant", content="".join(answer_parts), sources_json=source_json))
+            answer_text = "".join(answer_parts)
+            cited = set(re.findall(r"\b[SW]\d+\b", answer_text))
+            cited_sources = [source for source in sources if source["label"] in cited]
+            if not cited_sources:
+                cited_sources = sources
+            source_json = json.dumps(cited_sources)
+            db.add(ChatMessage(conversation_id=conversation_id, role="assistant", content=answer_text, sources_json=source_json))
             db.commit()
+            yield "event: sources\ndata: " + source_json + "\n\n"
             yield "event: done\ndata: {}\n\n"
         except Exception as exc:
             db.rollback()
