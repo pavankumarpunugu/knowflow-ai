@@ -14,7 +14,7 @@
 - **Grounded generation:** Groq chat completions receive retrieved evidence and produce answers with document/page citations; insufficient evidence is handled with an explicit abstention.
 - **Consent-based web fallback:** the Knowledge Base is searched first. Public web search runs only after the user explicitly approves it, and web citations remain separate from document citations.
 - **Streaming UX:** FastAPI Server-Sent Events stream generated answer tokens to the React client.
-- **Secure multi-user design:** JWT authentication, owner-scoped document retrieval, and per-user conversation history.
+- **Secure multi-user design:** JWT authentication, PBKDF2 password hashing with legacy bcrypt upgrades, owner-scoped document retrieval, per-user conversation history, and baseline HTTP security headers.
 - **Conversation management:** create, reopen, rename, and delete chats; manage uploaded documents independently.
 - **Safety controls:** retrieved content is treated as untrusted reference data, with prompt-injection-aware instructions and harmful-request guardrails.
 
