@@ -1,6 +1,6 @@
 from app.chat_utils import (
     build_retrieval_query, is_greeting_message, is_web_consent,
-    pending_web_query, is_unsafe_request,
+    pending_web_query, is_unsafe_request, normalize_web_query,
 )
 
 
@@ -39,3 +39,10 @@ def test_unsafe_request_patterns_are_flagged_without_blocking_safe_learning():
 
 def test_standalone_question_is_not_changed():
     assert build_retrieval_query("What is database normalization?", []) == "What is database normalization?"
+
+
+
+def test_web_query_normalizes_common_typos_and_question_phrasing():
+    assert normalize_web_query("captail city of india?") == "capital of india"
+    assert normalize_web_query("What is the captail of Indai?") == "What is the capital of India"
+    assert normalize_web_query("  whta is Python?  ") == "what is Python"
