@@ -346,9 +346,16 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             db.commit()
             yield "event: sources\ndata: " + source_json + "\n\n"
             yield "event: done\ndata: {}\n\n"
-        except Exception as exc:
+        except RateLimitError:
             db.rollback()
-            yield "event: error\ndata: " + json.dumps({"message": str(exc)[:160]}) + "\n\n"
+            yield "event: error\\ndata: " + json.dumps({
+                "message": "The AI provider has reached its rate limit. Please wait for the quota to reset, then retry. Your documents and saved chats are unchanged."
+            }) + "\\n\\n"
+        except Exception:
+            db.rollback()
+            yield "event: error\\ndata: " + json.dumps({
+                "message": "The assistant could not complete this answer. Please retry in a moment. Your documents are unchanged."
+            }) + "\\n\\n"
 
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
