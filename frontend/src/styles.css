@@ -101,3 +101,41 @@ body{overflow:hidden}
 @keyframes dialog-rise{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:760px){.history-popover{right:0}.dialog-card{padding:21px;border-radius:16px}}
 @media(hover:none){.history-menu{opacity:1}}
+
+
+/* Refined workspace actions and focused confirmation surfaces */
+.history-item{min-height:38px;padding:3px 5px;gap:5px;border:1px solid transparent;transition:background .16s,border-color .16s}
+.history-item.selected{background:rgba(125,111,220,.13);border-color:rgba(145,130,255,.16)}
+.history-open{font-size:11px;gap:9px;padding:8px 6px}
+.history-open span{line-height:1.4}
+.history-menu{width:29px;height:29px;border:1px solid transparent}
+.history-menu[aria-expanded="true"]{border-color:#454d70;background:#29334d}
+.history-popover{top:calc(100% + 5px);right:2px;width:176px;padding:6px;border:1px solid #3a4663;border-radius:12px;background:#151f34;box-shadow:0 18px 48px rgba(0,0,0,.48)}
+.history-popover button{min-height:37px;padding:9px 11px;border-radius:8px;font-size:12px}
+.history-popover button svg{color:#9daac3}
+.history-popover .danger-action svg,.history-popover .danger-action{color:#ff9aa9}
+.history-popover button:focus-visible,.history-menu:focus-visible,.dialog-card button:focus-visible{outline:2px solid #a99aff;outline-offset:2px}
+.dialog-backdrop{padding:24px;background:rgba(4,8,19,.78);backdrop-filter:blur(10px)}
+.dialog-card{width:min(100%,448px);padding:0;overflow:hidden;border:1px solid rgba(151,163,193,.22);border-radius:20px;background:#141d30;box-shadow:0 32px 100px rgba(0,0,0,.62)}
+.dialog-topline{height:48px;padding:0 21px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(151,163,193,.13);color:#8290aa;font-size:9px;font-weight:750;letter-spacing:1.25px}
+.dialog-topline button{display:grid;place-items:center;width:29px;height:29px;border:0;border-radius:8px;background:transparent;color:#93a0b8}
+.dialog-topline button:hover:not(:disabled){background:#263149;color:#edf1fa}
+.dialog-symbol{width:46px;height:46px;margin:22px 24px 14px;border-radius:14px}
+.dialog-symbol.edit{background:rgba(142,126,255,.15);color:#b9adff}
+.dialog-symbol.danger{background:rgba(236,100,126,.13);color:#ff9dad}
+.dialog-card h2{margin:0 24px 8px;font-size:20px;letter-spacing:-.55px}
+.dialog-card>p{margin:0 24px;color:#a4b0c6;font-size:12px;line-height:1.75}
+.dialog-target{display:flex;align-items:center;gap:11px;margin:19px 24px 0;padding:12px;border:1px solid rgba(151,163,193,.16);border-radius:12px;background:#10182a;min-width:0}
+.dialog-target-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:9px;background:#252e49;color:#a99aff}
+.dialog-target>span:last-child{display:grid;gap:4px;min-width:0}
+.dialog-target small{font-size:8px;letter-spacing:1.1px;color:#8391aa;font-weight:700}
+.dialog-target b{font-size:11px;color:#e2e8f4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dialog-label{margin:20px 24px 0;font-size:10px;letter-spacing:.2px}
+.dialog-label input{padding:12px 13px;border-radius:10px;background:#0c1425;border-color:#3b4764;font-size:13px}
+.dialog-actions{margin:24px 0 0;padding:16px 24px;border-top:1px solid rgba(151,163,193,.13);background:rgba(8,13,25,.22)}
+.dialog-actions button{min-height:39px;padding:0 15px;border-radius:9px;font-size:11px}
+.secondary-action{background:#202b41;border-color:#3b4760;color:#d3dbea}
+.confirm-action{background:#796be4;border-color:#8879f2}
+.confirm-action.destructive{background:#a6425b;border-color:#b75069}
+.confirm-action:disabled{opacity:.48}
+@media(max-width:760px){.dialog-card{border-radius:17px}.dialog-actions{padding:14px 18px}.dialog-card h2,.dialog-card>p{margin-left:18px;margin-right:18px}.dialog-symbol{margin-left:18px}.dialog-target{margin-left:18px;margin-right:18px}.dialog-label{margin-left:18px;margin-right:18px}.dialog-topline{padding:0 18px}}
