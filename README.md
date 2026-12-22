@@ -23,7 +23,11 @@ KnowFlow AI lets authenticated users upload knowledge documents, index them into
 - Per-user document isolation and JWT authentication
 - Weighted hybrid retrieval (semantic + lexical)
 - Strict document-grounded answers: responses are limited to evidence retrieved from the user's uploaded documents
-- Explicit fallback when requested information is not present in the uploaded documents
+- Permission-based web fallback: asks before searching the public web when uploaded documents lack an answer
+- Separate document and web citations, with external web links
+- Prompt-injection-aware source handling and safety guardrails
+- Lightweight RAG evaluation metrics and regression tests
+- Explicit abstention when neither approved source provides evidence
 - Clickable document citations that jump to the supporting source passage
 - Persistent per-user conversation history with new chats, reopen, rename, and delete
 - Markdown-rendered streaming responses, document library, and deletion
