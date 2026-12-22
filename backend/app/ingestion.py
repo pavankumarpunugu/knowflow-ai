@@ -3,6 +3,7 @@ from zipfile import BadZipFile, ZipFile
 from pypdf import PdfReader
 from docx import Document as DocxDocument
 
+
 def validate_upload(filename: str, data: bytes) -> None:
     suffix = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
     if not data:
@@ -28,6 +29,7 @@ def validate_upload(filename: str, data: bytes) -> None:
         return
     raise ValueError("Unsupported file type. Upload PDF, DOCX, or TXT.")
 
+
 def extract_text(filename: str, data: bytes) -> list[tuple[int, str]]:
     validate_upload(filename, data)
     suffix = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
@@ -35,26 +37,67 @@ def extract_text(filename: str, data: bytes) -> list[tuple[int, str]]:
         reader = PdfReader(BytesIO(data), strict=True)
         if len(reader.pages) > 500:
             raise ValueError("PDF exceeds the 500-page processing limit.")
-        return [(i + 1, page.extract_text() or "") for i, page in enumerate(reader.pages)]
+        pages = [(i + 1, page.extract_text() or "") for i, page in enumerate(reader.pages)]
+        if not any(len(text.strip()) >= 20 for _, text in pages):
+            raise ValueError(
+                "This PDF contains no selectable text. It may be scanned or image-only; OCR is required before it can be searched."
+            )
+        return pages
     if suffix == "docx":
         doc = DocxDocument(BytesIO(data))
-        return [(1, "\n".join(p.text for p in doc.paragraphs if p.text.strip()))]
+        blocks = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
+        # Preserve table content instead of silently dropping it.
+        for table in doc.tables:
+            for row in table.rows:
+                cells = [cell.text.strip() for cell in row.cells if cell.text.strip()]
+                if cells:
+                    blocks.append(" | ".join(cells))
+        return [(1, "\n\n".join(blocks))]
     if suffix == "txt":
         return [(1, data.decode("utf-8-sig", errors="strict"))]
-    raise ValueError("Unsupported file type. Upload PDF, DOCX, or TXT.")
+    raise ValueError("Unsupported file type.")
+
+
+def _split_long_text(text: str, size: int, overlap: int) -> list[str]:
+    """Split oversized paragraphs on word boundaries, retaining a small overlap."""
+    remaining = text.strip()
+    result = []
+    while len(remaining) > size:
+        boundary = remaining.rfind(" ", 0, size + 1)
+        if boundary < size // 2:
+            boundary = size
+        part = remaining[:boundary].strip()
+        if part:
+            result.append(part)
+        next_start = max(boundary - overlap, 0)
+        while next_start < len(remaining) and remaining[next_start].isspace():
+            next_start += 1
+        remaining = remaining[next_start:]
+    if remaining:
+        result.append(remaining)
+    return result
+
 
 def chunk_pages(pages: list[tuple[int, str]], size: int, overlap: int) -> list[tuple[int, str]]:
     if size < 100 or overlap < 0 or overlap >= size:
         raise ValueError("Invalid chunk size/overlap configuration.")
-    chunks = []
+    chunks: list[tuple[int, str]] = []
     for page, raw in pages:
-        content = " ".join(raw.split())
-        start = 0
-        while start < len(content):
-            part = content[start:start + size].strip()
-            if part:
-                chunks.append((page, part))
-            if start + size >= len(content):
-                break
-            start += size - overlap
+        normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
+        paragraphs = [" ".join(part.split()) for part in normalized.split("\n") if part.strip()]
+        current = ""
+        for paragraph in paragraphs:
+            pieces = _split_long_text(paragraph, size, overlap) if len(paragraph) > size else [paragraph]
+            for piece in pieces:
+                candidate = f"{current}\n{piece}".strip() if current else piece
+                if current and len(candidate) > size:
+                    chunks.append((page, current))
+                    tail = current[-overlap:].strip() if overlap else ""
+                    current = f"{tail} {piece}".strip() if tail else piece
+                    if len(current) > size:
+                        current = current[:size].rsplit(" ", 1)[0]
+                else:
+                    current = candidate
+        if current:
+            chunks.append((page, current))
     return chunks
