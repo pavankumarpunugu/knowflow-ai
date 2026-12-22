@@ -32,6 +32,16 @@ KnowFlow AI lets authenticated users upload knowledge documents, index them into
 - Persistent per-user conversation history with new chats, reopen, rename, and delete
 - Markdown-rendered streaming responses, document library, and deletion
 
+## Privacy and safety behavior
+
+- Uploaded-document answers are attempted first; public web search is never automatic.
+- If the library does not contain enough evidence, KnowFlow asks permission before searching the web.
+- A web search is run only after an explicit confirmation in the same conversation. Web citations are labelled separately from document citations.
+- Search queries are sent to the configured public search provider only after consent; uploaded document contents are not submitted as search queries.
+- Retrieved document and web excerpts are treated as untrusted reference data to reduce prompt-injection risk.
+- File uploads are size-limited and validated by extension and basic file structure before extraction.
+- Safety instructions prohibit assistance with harmful or unauthorized activity. These guardrails reduce risk but do not guarantee perfect detection.
+
 ## Cloud-first usage
 
 No local installation is required to use a deployed instance. Open the hosted URL in a browser, create an account, upload documents, and ask questions. For optional development, Docker Compose is provided.
