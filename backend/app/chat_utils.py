@@ -2,7 +2,11 @@ import re
 
 _GREETING = re.compile(r"(hi|hello|hey|good morning|good afternoon|good evening|how are you|thanks|thank you)[.!?\s]*", re.IGNORECASE)
 _FOLLOW_UP = re.compile(
-    r"^(?:(?:and|also)\s+)?(?:what about|how about|why|how|explain|elaborate|give|show|provide|can you|could you|tell me more|what does that|what is that|what are those|why is that|how does that|does it|is it|are they|more on|continue|go on)\b",
+    r"^(?:(?:and|also)\s+)?(?:what about|how about|tell me more|more on|continue|go on)\b"
+    r"|^(?:(?:can|could) you\s+)?(?:explain|elaborate on|expand on)\s+(?:that|this|it|those|these|them)\b"
+    r"|^(?:why|how|what|when|where)\s+(?:is|does|do|did|are|was|were|can|could|would|will)\s+(?:it|that|this|they|those|these|them)\b"
+    r"|^(?:give|show|provide)\s+(?:me\s+)?(?:an example|another example|more detail|more examples)\b"
+    r"|^(?:does|is|are|can|could|would|will)\s+(?:it|that|this|they|those|these|them)\b",
     re.IGNORECASE,
 )
 _WEB_CONSENT = re.compile(
