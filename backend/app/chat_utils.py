@@ -10,7 +10,7 @@ _WEB_CONSENT = re.compile(
     re.IGNORECASE,
 )
 _WEB_DECLINE = re.compile(
-    r"^(?:no(?:[, ]+(?:thanks|thank you))?|no thanks|no thank you|stay in (?:the )?knowledge base|knowledge base only|don't search|do not search|skip web search)[.!?\s]*$",
+    r"^(?:no(?:[, ]+(?:thanks|thank you))?|no thanks|no thank you|stay in (?:(?:my|the) )?knowledge base|knowledge base only|don't search|do not search|skip web search)[.!?\s]*$",
     re.IGNORECASE,
 )
 _UNSAFE_REQUEST = re.compile(
