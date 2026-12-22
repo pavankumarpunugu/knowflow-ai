@@ -18,6 +18,7 @@ from .chat_utils import is_greeting_message, build_retrieval_query, pending_web_
 from ddgs import DDGS
 from urllib.parse import urlencode, quote
 from urllib.request import Request, urlopen
+from openai import RateLimitError
 
 app = FastAPI(title="KnowFlow AI API", version="0.1.0", description="Source-grounded enterprise RAG assistant")
 app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
@@ -316,8 +317,13 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             stream = answer_stream(payload.question, "\n\n".join(context_parts), history=history, source_mode="documents")
     except HTTPException:
         raise
+    except RateLimitError:
+        raise HTTPException(
+            503,
+            "The AI provider is temporarily rate-limited. Please wait and retry. Your uploaded documents and Knowledge Base are unchanged.",
+        )
     except Exception as exc:
-        raise HTTPException(502, f"Retrieval could not be completed: {str(exc)[:160]}")
+        raise HTTPException(502, f"Knowledge Base processing failed: {str(exc)[:160]}")
 
     def events():
         yield "event: conversation\ndata: " + json.dumps({"conversation_id": conversation_id}) + "\n\n"
