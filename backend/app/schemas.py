@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 class RegisterRequest(BaseModel):
     email: EmailStr
@@ -7,7 +7,7 @@ class RegisterRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=1, max_length=128)
 
 class TokenResponse(BaseModel):
     access_token: str
@@ -30,6 +30,12 @@ class AskRequest(BaseModel):
     web_search_consent: bool = False
     web_search_declined: bool = False
 
+    @model_validator(mode="after")
+    def validate_web_choice(self):
+        if self.web_search_consent and self.web_search_declined:
+            raise ValueError("Choose either web search consent or decline, not both.")
+        return self
+
     @field_validator("question")
     @classmethod
     def normalize_question(cls, value: str) -> str:
@@ -43,5 +49,19 @@ class AskRequest(BaseModel):
 class ConversationCreate(BaseModel):
     title: str = Field(default="New chat", min_length=1, max_length=160)
 
+    @field_validator("title")
+    @classmethod
+    def normalize_title(cls, value: str) -> str:
+        return value.strip() or "New chat"
+
+
 class ConversationRename(BaseModel):
     title: str = Field(min_length=1, max_length=160)
+
+    @field_validator("title")
+    @classmethod
+    def require_nonblank_title(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Conversation title cannot be blank.")
+        return cleaned
