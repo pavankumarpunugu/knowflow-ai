@@ -133,17 +133,25 @@ def delete_conversation(conversation_id: int, user: User = Depends(get_current_u
 
 
 def _wikipedia_fallback(query: str, limit: int = 3) -> list[dict]:
-    """Retrieve concise article extracts, not just search-result fragments."""
+    """Retrieve relevant article history, not only introductory summaries."""
     try:
+        # Conversational question words can hide the useful search concepts.
+        search_terms = re.sub(
+            r"\\b(?:who|what|when|where|why|how|did|does|is|are|was|were|the|a|an|explain|tell|me|about|invented|inventor|of)\\b",
+            " ",
+            query,
+            flags=re.IGNORECASE,
+        )
+        search_terms = re.sub(r"\\s+", " ", search_terms).strip()
+        search_query = f"{search_terms} history invention".strip() or query
         params = urlencode({
             "action": "query",
             "generator": "search",
-            "gsrsearch": query,
+            "gsrsearch": search_query,
             "gsrlimit": limit,
             "prop": "extracts|info",
-            "exintro": 1,
             "explaintext": 1,
-            "exchars": 2400,
+            "exchars": 6000,
             "inprop": "url",
             "format": "json",
             "utf8": 1,
