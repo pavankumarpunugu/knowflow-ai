@@ -149,7 +149,8 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             db.flush()
         matches = retrieve(db, user.id, payload.question)
         web_results = search_web(payload.question)
-        if not matches and not web_results:
+        is_greeting = bool(re.fullmatch(r"(hi|hello|hey|good morning|good afternoon|good evening|how are you|thanks|thank you)[.!?\s]*", payload.question.strip().lower()))
+        if not matches and not web_results and not is_greeting:
             raise HTTPException(503, "Neither indexed documents nor web search returned usable results. Please try again.")
         context_parts, sources, seen_chunks, seen_web_urls = [], [], set(), set()
         for match in matches:
