@@ -139,3 +139,22 @@ body{overflow:hidden}
 .confirm-action.destructive{background:#a6425b;border-color:#b75069}
 .confirm-action:disabled{opacity:.48}
 @media(max-width:760px){.dialog-card{border-radius:17px}.dialog-actions{padding:14px 18px}.dialog-card h2,.dialog-card>p{margin-left:18px;margin-right:18px}.dialog-symbol{margin-left:18px}.dialog-target{margin-left:18px;margin-right:18px}.dialog-label{margin-left:18px;margin-right:18px}.dialog-topline{padding:0 18px}}
+
+
+/* KnowFlow interaction refinement: unclipped chat actions and explicit web consent */
+.history-list{overflow-y:auto;overflow-x:visible}
+.history-item{flex-wrap:wrap}
+.history-popover{position:static;flex:0 0 100%;width:auto;margin:3px 0 5px;padding:5px;border:1px solid rgba(151,163,193,.16);border-radius:10px;background:#111a2b;box-shadow:none}
+.history-popover button{min-height:39px;padding:9px 12px;border-radius:7px;font-size:12px}
+.history-popover button:hover{background:#27334b}
+.history-menu{opacity:.72}
+.history-item:hover .history-menu,.history-menu:focus-visible,.history-menu[aria-expanded="true"]{opacity:1}
+.web-choice-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
+.web-choice-actions button{min-height:40px;padding:0 15px;border-radius:10px;font-size:12px;font-weight:650;transition:background .15s,border-color .15s,transform .15s}
+.web-choice-actions button:hover:not(:disabled){transform:translateY(-1px)}
+.web-choice-actions button:disabled{opacity:.5;cursor:not-allowed}
+.web-choice-primary{border:1px solid #8174e9;background:#7568d7;color:#fff}
+.web-choice-primary:hover:not(:disabled){background:#887af0}
+.web-choice-secondary{border:1px solid #3d4964;background:#1a263c;color:#c8d2e4}
+.web-choice-secondary:hover:not(:disabled){background:#25334e;border-color:#596888}
+@media(max-width:560px){.web-choice-actions{display:grid;grid-template-columns:1fr}.web-choice-actions button{width:100%}}
