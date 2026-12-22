@@ -14,4 +14,4 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGINS
-        value: https://knowflow-ai.onrender.com
+        value: https://knowflow-ai-1d5s.onrender.com
