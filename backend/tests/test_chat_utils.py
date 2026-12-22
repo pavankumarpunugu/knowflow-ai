@@ -1,5 +1,5 @@
 from app.chat_utils import (
-    build_retrieval_query, is_greeting_message, is_web_consent,
+    build_retrieval_query, is_greeting_message, is_web_consent, is_web_decline,
     pending_web_query, is_unsafe_request, normalize_web_query,
 )
 
@@ -46,3 +46,14 @@ def test_web_query_normalizes_common_typos_and_question_phrasing():
     assert normalize_web_query("captail city of india?") == "capital of india"
     assert normalize_web_query("What is the captail of Indai?") == "What is the capital of india"
     assert normalize_web_query("  whta is Python?  ") == "what is Python"
+
+
+def test_web_decline_is_only_honored_after_an_explicit_search_offer():
+    history = [
+        {"role": "user", "content": "What is the capital of India?"},
+        {"role": "assistant", "content": "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"},
+    ]
+    assert is_web_decline("No")
+    assert is_web_decline("No, stay in my Knowledge Base")
+    assert pending_web_query(history) == "What is the capital of India?"
+    assert pending_web_query([{"role": "user", "content": "No"}]) is None
