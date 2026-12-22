@@ -86,8 +86,9 @@ async def upload_document(file: UploadFile = File(...), user: User = Depends(get
             vectors.extend(embed_texts([piece for _, piece in pieces[start:start + 64]]))
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(400, str(exc))
-    except Exception as exc:
-        raise HTTPException(502, f"Document processing failed: {str(exc)[:160]}")
+    except Exception:
+        logger.exception("Document extraction or embedding failed for user_id=%s", user.id)
+        raise HTTPException(502, "Document processing failed. Check the file and retry in a moment.")
     document = Document(
         owner_id=user.id,
         filename=filename[:255],
