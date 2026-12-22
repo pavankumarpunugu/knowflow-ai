@@ -58,6 +58,8 @@ def normalize_web_query(question: str) -> str:
     # Reduce common factual-question wrappers to the searchable subject.
     text = re.sub(r"^(?:please\s+)?(?:can you\s+)?(?:what|how)\s+(?:does|do|is|are)\s+(?:the\s+)?", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^(?:please\s+)?(?:can you\s+)?(?:explain|describe|define)\s+", "", text, flags=re.IGNORECASE)
+    # Collapse common purpose phrasing so equivalent factual questions share a retrieval topic.
+    text = re.sub(r"\s+used\s+for$", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\b(?:do|does)\s*\??$", "", text, flags=re.IGNORECASE).strip()
     corrections = {
         "captail": "capital", "capitol": "capital", "capitol city": "capital city",
