@@ -176,9 +176,10 @@ def search_web(query: str, limit: int = 6) -> list[dict]:
     """Combine general web results with concise encyclopedia extracts."""
     normalized_query = normalize_web_query(query)
     results, seen = [], set()
+    web_limit = max(1, limit - min(3, limit - 1))
     try:
         with DDGS(timeout=6) as ddgs:
-            rows = ddgs.text(normalized_query, max_results=limit)
+            rows = ddgs.text(normalized_query, max_results=web_limit)
         for row in rows or []:
             url = (row.get("href") or row.get("url") or "").strip()
             title = (row.get("title") or "Web result").strip()
@@ -199,7 +200,7 @@ def search_web(query: str, limit: int = 6) -> list[dict]:
                 "snippet": body[:1600],
                 "domain": domain,
             })
-            if len(results) >= limit:
+            if len(results) >= web_limit:
                 break
     except Exception:
         pass
