@@ -14,6 +14,7 @@ from .security import hash_password, verify_password, create_access_token, get_c
 from .ingestion import extract_text, chunk_pages
 from .ai import embed_texts, answer_stream
 from .retrieval import retrieve
+from .chat_utils import is_greeting_message, build_retrieval_query
 
 app = FastAPI(title="KnowFlow AI API", version="0.1.0", description="Source-grounded enterprise RAG assistant")
 app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
@@ -139,8 +140,18 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             conversation = Conversation(owner_id=user.id, title=payload.question.strip()[:72] or "New chat")
             db.add(conversation)
             db.flush()
-        matches = retrieve(db, user.id, payload.question)
-        is_greeting = bool(re.fullmatch(r"(hi|hello|hey|good morning|good afternoon|good evening|how are you|thanks|thank you)[.!?\s]*", payload.question.strip().lower()))
+        is_greeting = is_greeting_message(payload.question)
+        previous_rows = db.scalars(
+            select(ChatMessage)
+            .where(ChatMessage.conversation_id == conversation.id)
+            .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
+            .limit(6)
+        ).all()
+        history = [{"role": item.role, "content": item.content[:2500]} for item in reversed(previous_rows)]
+        has_documents = db.scalar(select(Document.id).where(Document.owner_id == user.id).limit(1)) is not None
+        retrieval_query = build_retrieval_query(payload.question, history)
+        # Avoid loading the local embedding model for greetings or empty libraries.
+        matches = retrieve(db, user.id, retrieval_query) if has_documents and not is_greeting else []
         context_parts, sources, seen_chunks = [], [], set()
         for match in matches:
             chunk_key = (match["document_id"], match["page_number"])
@@ -166,7 +177,7 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             fixed_answer = "This information is not available in your uploaded documents."
         else:
             fixed_answer = None
-            stream = answer_stream(payload.question, "\n\n".join(context_parts))
+            stream = answer_stream(payload.question, "\n\n".join(context_parts), history=history)
     except HTTPException:
         raise
     except Exception as exc:
