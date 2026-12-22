@@ -44,12 +44,17 @@ def pending_web_query(history: list[dict] | None) -> str | None:
 def normalize_web_query(question: str) -> str:
     """Normalize common misspellings and conversational phrasing before public search."""
     text = re.sub(r"\s+", " ", question.strip())
+    text = re.sub(r"^\s*(?:\d{1,3}\s*[.)]|[-*•])\s*", "", text)
     # Remove natural-language search commands; providers should receive only the topic.
     text = re.sub(
         r"^(?:please\s+)?(?:search|look\s+up|find)\s+(?:(?:in|on)\s+)?(?:the\s+)?(?:web|internet)\s+(?:(?:for|about)\s+)?",
         "", text, flags=re.IGNORECASE,
     ).strip()
     text = re.sub(r"^(?:please\s+)?(?:search|look\s+up|find)\s+(?:for|about)\s+", "", text, flags=re.IGNORECASE).strip()
+    # Reduce common factual-question wrappers to the searchable subject.
+    text = re.sub(r"^(?:please\s+)?(?:can you\s+)?(?:what|how)\s+(?:does|do|is|are)\s+", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^(?:please\s+)?(?:can you\s+)?(?:explain|describe|define)\s+", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:do|does)\s*\??$", "", text, flags=re.IGNORECASE).strip()
     corrections = {
         "captail": "capital", "capitol": "capital", "capitol city": "capital city",
         "indai": "india", "teh": "the", "whta": "what", "whats": "what is",
@@ -75,6 +80,7 @@ def is_unsafe_request(question: str) -> bool:
 def normalize_knowledge_query(question: str) -> str:
     """Remove conversational request wrappers while preserving the technical topic."""
     text = re.sub(r"\s+", " ", question.strip())
+    text = re.sub(r"^\s*(?:\d{1,3}\s*[.)]|[-*•])\s*", "", text)
     patterns = (
         r"^(?:please\s+)?(?:can you\s+)?(?:explain|describe|define)\s+",
         r"^(?:please\s+)?(?:what|how)\s+(?:does|do|is|are)\s+",
