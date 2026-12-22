@@ -58,3 +58,9 @@ def test_web_decline_is_only_honored_after_an_explicit_search_offer():
     assert is_web_decline("No, stay in my Knowledge Base")
     assert pending_web_query(history) == "What is the capital of India?"
     assert pending_web_query([{"role": "user", "content": "No"}]) is None
+
+
+def test_web_query_removes_natural_language_search_wrappers():
+    assert normalize_web_query("search in web about encapsulation in python?") == "encapsulation in python"
+    assert normalize_web_query("please search the web for Python decorators") == "Python decorators"
+    assert normalize_web_query("look up web about Python classes") == "Python classes"
