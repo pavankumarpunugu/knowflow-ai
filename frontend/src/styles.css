@@ -68,3 +68,36 @@ body{overflow:hidden}
   .chat{height:auto;max-height:calc(100dvh - 64px);min-height:0;overflow:hidden}
   .messages{min-height:0;flex:1 1 0;overflow-y:auto}
 }
+
+
+/* Modern, accessible conversation menus and confirmation dialogs */
+.history-item{position:relative}
+.history-menu{display:grid;place-items:center;width:30px;height:30px;border-radius:7px;opacity:0;color:#9aa7c0;transition:background .16s,color .16s,opacity .16s}
+.history-item:hover .history-menu,.history-menu:focus-visible,.history-menu[aria-expanded="true"]{opacity:1;background:#27314a;color:#e2e7f2}
+.history-popover{position:absolute;z-index:30;right:3px;top:34px;width:158px;padding:5px;border:1px solid #35415d;border-radius:10px;background:#172137;box-shadow:0 14px 35px #0008;display:grid;gap:3px}
+.history-popover button{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;border-radius:7px;background:transparent;color:#d4dcec;text-align:left;font-size:11px}
+.history-popover button:hover{background:#28334d}
+.history-popover .danger-action{color:#ff9eaa}
+.dialog-backdrop{position:fixed;z-index:100;inset:0;display:grid;place-items:center;padding:20px;background:rgba(3,7,18,.72);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);animation:dialog-fade .14s ease-out}
+.dialog-card{width:min(100%,420px);padding:24px;border:1px solid #3a4562;border-radius:18px;background:linear-gradient(160deg,#1a2540,#111a2d 72%);box-shadow:0 28px 90px #0009;animation:dialog-rise .18s ease-out}
+.dialog-symbol{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;margin-bottom:17px}
+.dialog-symbol.edit{color:#c2b7ff;background:#37315f}
+.dialog-symbol.danger{color:#ff9eaa;background:#492b40}
+.dialog-card h2{margin:0 0 8px;color:#f0f2fa;font-size:18px;letter-spacing:-.35px}
+.dialog-card>p{margin:0;color:#a4b0c7;font-size:12px;line-height:1.7}
+.dialog-label{display:grid;gap:8px;margin-top:20px;color:#c3cde0;font-size:11px;font-weight:600}
+.dialog-label input{width:100%;padding:12px 13px;border:1px solid #465271;border-radius:9px;outline:0;background:#0c1528;color:#f2f4fb;font-size:13px}
+.dialog-label input:focus{border-color:#9b8cff;box-shadow:0 0 0 3px #9382ff22}
+.dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:24px}
+.dialog-actions button{min-height:37px;padding:0 13px;border-radius:9px;font-size:11px;font-weight:650;transition:filter .15s,background .15s}
+.secondary-action{border:1px solid #3a4662;background:#202b43;color:#c7d0e1}
+.secondary-action:hover:not(:disabled){background:#2a3651}
+.confirm-action{border:1px solid #7568d7;background:#7568d7;color:white}
+.confirm-action:hover:not(:disabled){filter:brightness(1.12)}
+.confirm-action.destructive{border-color:#a34f68;background:#a34f68}
+.confirm-action.destructive:hover:not(:disabled){filter:brightness(1.12)}
+.dialog-actions button:disabled{opacity:.45;cursor:not-allowed}
+@keyframes dialog-fade{from{opacity:0}to{opacity:1}}
+@keyframes dialog-rise{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:760px){.history-popover{right:0}.dialog-card{padding:21px;border-radius:16px}}
+@media(hover:none){.history-menu{opacity:1}}
