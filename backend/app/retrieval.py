@@ -1,6 +1,9 @@
+import logging
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from .ai import embed_texts
+
+logger = logging.getLogger(__name__)
 
 
 def retrieve(db: Session, owner_id: int, question: str, limit: int = 8):
@@ -47,8 +50,15 @@ def retrieve(db: Session, owner_id: int, question: str, limit: int = 8):
         sql,
         {"embedding": vector_literal, "query": question, "owner_id": owner_id, "limit": limit},
     ).mappings().all()
-    return [
+    accepted = [
         dict(row) for row in rows
         if float(row["semantic_score"] or 0) >= 0.38
         or float(row["lexical_score"] or 0) >= 0.08
     ]
+    top_semantic = max((float(row["semantic_score"] or 0) for row in rows), default=0.0)
+    top_lexical = max((float(row["lexical_score"] or 0) for row in rows), default=0.0)
+    logger.info(
+        "Knowledge Base retrieval candidates=%d accepted=%d top_semantic=%.3f top_lexical=%.3f",
+        len(rows), len(accepted), top_semantic, top_lexical,
+    )
+    return accepted
