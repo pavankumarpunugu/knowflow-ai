@@ -14,8 +14,10 @@ from .security import hash_password, verify_password, create_access_token, get_c
 from .ingestion import extract_text, chunk_pages
 from .ai import embed_texts, answer_stream
 from .retrieval import retrieve
-from .chat_utils import is_greeting_message, build_retrieval_query, pending_web_query, is_web_consent, is_unsafe_request
+from .chat_utils import is_greeting_message, build_retrieval_query, pending_web_query, is_web_consent, is_unsafe_request, normalize_web_query
 from ddgs import DDGS
+from urllib.parse import urlencode, quote
+from urllib.request import Request, urlopen
 
 app = FastAPI(title="KnowFlow AI API", version="0.1.0", description="Source-grounded enterprise RAG assistant")
 app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
@@ -130,11 +132,37 @@ def delete_conversation(conversation_id: int, user: User = Depends(get_current_u
     db.commit()
 
 
+def _wikipedia_fallback(query: str, limit: int = 3) -> list[dict]:
+    """Use Wikipedia's public search API as a lightweight fallback when DDG fails."""
+    try:
+        params = urlencode({"action": "query", "list": "search", "srsearch": query, "format": "json", "utf8": 1, "srlimit": limit})
+        request = Request(
+            "https://en.wikipedia.org/w/api.php?" + params,
+            headers={"User-Agent": "KnowFlowAI/1.0 (public knowledge fallback)"}
+        )
+        with urlopen(request, timeout=5) as response:
+            payload = json.loads(response.read(1_000_000).decode("utf-8"))
+        results = []
+        for item in payload.get("query", {}).get("search", []):
+            title = (item.get("title") or "").strip()
+            if not title:
+                continue
+            url = "https://en.wikipedia.org/wiki/" + quote(title.replace(" ", "_"))
+            snippet = re.sub(r"<[^>]+>", " ", item.get("snippet") or "")
+            snippet = re.sub(r"\\s+", " ", snippet).strip()
+            if snippet:
+                results.append({"title": title, "url": url, "snippet": snippet[:1200]})
+        return results
+    except Exception:
+        return []
+
+
 def search_web(query: str, limit: int = 4) -> list[dict]:
-    """Fetch a small set of public web snippets only after explicit user consent."""
+    """Search public sources only after consent; normalize typos and use a fallback provider."""
+    normalized_query = normalize_web_query(query)
     try:
         with DDGS(timeout=6) as ddgs:
-            rows = ddgs.text(query, max_results=limit)
+            rows = ddgs.text(normalized_query, max_results=limit)
         results, seen = [], set()
         for row in rows or []:
             url = (row.get("href") or row.get("url") or "").strip()
@@ -146,9 +174,11 @@ def search_web(query: str, limit: int = 4) -> list[dict]:
             results.append({"title": title[:300], "url": url, "snippet": body[:1200]})
             if len(results) >= limit:
                 break
-        return results
+        if results:
+            return results
     except Exception:
-        return []
+        pass
+    return _wikipedia_fallback(normalized_query, limit=min(limit, 3))
 
 @app.post("/api/chat/stream")
 def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -209,7 +239,7 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             fixed_answer = "Hello! I can answer questions using your Knowledge Base. What would you like to find?"
         elif web_mode and not sources:
             stream = None
-            fixed_answer = "I couldn't find reliable web results for that question. You can try rephrasing it."
+            fixed_answer = "I couldn't retrieve a reliable result from the available web sources just now. Please try again in a moment or rephrase your question."
         elif web_mode:
             fixed_answer = None
             stream = answer_stream(query_for_answer, "\n\n".join(context_parts), history=[], source_mode="web")
