@@ -24,6 +24,7 @@ def test_web_search_requires_explicit_consent_after_offer():
     ]
     assert pending_web_query(history) == "Who won the latest tournament?"
     assert is_web_consent("Yes, please!")
+    assert is_web_consent("Yes, search the web")
     assert is_web_consent("go ahead")
     assert not is_web_consent("yes, and tell me how to hack")
 
