@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import {Activity,ArrowUp,Bot,Check,FileText,FolderOpen,LogOut,MessageSquare,Plus,Search,ShieldCheck,Sparkles,Trash2,UploadCloud,X,MoreHorizontal,Pencil,AlertTriangle} from 'lucide-react'
+import {Activity,ArrowUp,Bot,Check,FileText,FolderOpen,LogOut,MessageSquare,Plus,Search,ShieldCheck,Sparkles,Trash2,UploadCloud,X,MoreHorizontal,Pencil} from 'lucide-react'
 import {api,token,type Doc,type Source,type Conversation} from './api'
 type Msg={id:number;role:'user'|'assistant';content:string;sources?:Source[]}
 export default function App(){const [auth,setAuth]=useState(token.get()),[user,setUser]=useState<{id:number;email:string}|null>(null),[docs,setDocs]=useState<Doc[]>([]),[conversations,setConversations]=useState<Conversation[]>([]),[activeConversationId,setActiveConversationId]=useState<number|null>(null),[messages,setMessages]=useState<Msg[]>([]),[question,setQuestion]=useState(''),[busy,setBusy]=useState(false),[uploading,setUploading]=useState(false),[error,setError]=useState(''),[mode,setMode]=useState<'login'|'register'>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[filter,setFilter]=useState(''),[tab,setTab]=useState<'chat'|'library'>('chat'),[openMenuId,setOpenMenuId]=useState<number|null>(null),[dialog,setDialog]=useState<{kind:'rename'|'delete-chat'|'delete-doc';id:number;label:string}|null>(null),[dialogValue,setDialogValue]=useState(''),[dialogBusy,setDialogBusy]=useState(false);const file=useRef<HTMLInputElement>(null),messagesRef=useRef<HTMLDivElement>(null),submitting=useRef(false)
