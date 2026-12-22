@@ -184,6 +184,9 @@ def search_web(query: str, limit: int = 6) -> list[dict]:
     """Combine general web results with concise encyclopedia extracts."""
     normalized_query = normalize_web_query(query)
     results, seen = [], set()
+    stop_words = {"the", "and", "for", "with", "from", "what", "who", "when", "where", "why", "how", "does", "did", "is", "are", "was", "were", "about", "into", "in", "on", "of", "a", "an", "to", "please", "search", "web", "internet"}
+    query_terms = {term for term in re.findall(r"[a-z0-9]+", normalized_query.lower()) if len(term) > 2 and term not in stop_words}
+    minimum_matches = min(2, len(query_terms))
     web_limit = max(1, limit - min(3, limit - 1))
     try:
         with DDGS(timeout=6) as ddgs:
@@ -193,6 +196,10 @@ def search_web(query: str, limit: int = 6) -> list[dict]:
             title = (row.get("title") or "Web result").strip()
             body = (row.get("body") or row.get("snippet") or "").strip()
             if not url.startswith(("https://", "http://")) or url in seen or len(body) < 45:
+                continue
+            # Reject generic search-engine landing pages and results that do not match the topic.
+            searchable_text = f"{title} {body} {url}".lower()
+            if minimum_matches and sum(term in searchable_text for term in query_terms) < minimum_matches:
                 continue
             from urllib.parse import urlparse
             domain = (urlparse(url).hostname or "").lower().removeprefix("www.")
