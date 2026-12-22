@@ -4,11 +4,11 @@
 
 KnowFlow AI needs PostgreSQL with the pgvector extension and a Groq API key for answer generation. Embeddings run locally in the backend through FastEmbed, so no separate embedding API account or key is needed. Hosting and Groq usage may incur charges. Review provider pricing and select your own plans before provisioning anything. This repository does not create a database, purchase API credits, or deploy automatically.
 
-Set the following environment variables in the deployment dashboard:
+Set the following environment variables in the deployment dashboard. The application validates upload, chunking, token-expiry, and embedding-dimension settings at startup.
 
 - `DATABASE_URL`: SQLAlchemy psycopg URL, e.g. `postgresql+psycopg://USER:PASSWORD@HOST:5432/DBNAME`.
 - `GROQ_API_KEY`: secret Groq API key; never commit it.
-- `JWT_SECRET`: long random signing secret.
+- `JWT_SECRET`: cryptographically random signing secret with at least 32 characters. Production startup rejects the development default or a shorter secret.
 - `GROQ_CHAT_MODEL`: defaults to `openai/gpt-oss-20b`.
 - `EMBEDDING_MODEL`: defaults to `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions).
 - `CORS_ORIGINS`: exact frontend origin(s), comma-separated.
@@ -20,7 +20,7 @@ FastEmbed downloads the embedding model the first time it is used and runs infer
 1. Open Render and create a new Blueprint using this repository.
 2. Review the selected service plan and estimated cost before confirming.
 3. Add `DATABASE_URL` and `GROQ_API_KEY` as secret environment variables.
-4. Set `JWT_SECRET` to a long random value (the Blueprint can generate one).
+4. Set `JWT_SECRET` to a cryptographically random value of at least 32 characters (the Blueprint generates one).
 5. Deploy and verify `/api/health` returns `{"status":"ok","service":"knowflow-api"}`.
 
 The Blueprint intentionally does not provision PostgreSQL. Choose a database provider/plan with pgvector support separately. The Docker image builds the React application and serves it from the FastAPI origin.
