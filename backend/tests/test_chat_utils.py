@@ -86,3 +86,18 @@ def test_factual_web_questions_normalize_to_search_subject():
     assert normalize_web_query("1. What does DNS do?") == "DNS"
     assert normalize_web_query("Explain DNS.") == "DNS"
     assert normalize_web_query("Who invented the mobile phone?") == "Who invented the mobile phone"
+
+
+
+def test_self_contained_explanation_questions_do_not_inherit_previous_topic():
+    history = [{"role": "user", "content": "What does DNS do?"}]
+    assert build_retrieval_query("Explain DNS.", history) == "Explain DNS."
+    assert build_retrieval_query("What is DNS used for?", history) == "What is DNS used for?"
+    assert build_retrieval_query("How do TCP and UDP differ?", history) == "How do TCP and UDP differ?"
+
+
+def test_referential_followups_still_inherit_previous_topic():
+    history = [{"role": "user", "content": "Explain DNS"}]
+    assert build_retrieval_query("Explain that in simple terms", history) == "Explain DNS\\nExplain that in simple terms"
+    assert build_retrieval_query("give an example", history) == "Explain DNS\\ngive an example"
+    assert build_retrieval_query("What does it do?", history) == "Explain DNS\\nWhat does it do?"
