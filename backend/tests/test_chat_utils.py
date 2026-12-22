@@ -1,4 +1,7 @@
-from app.chat_utils import build_retrieval_query, is_greeting_message
+from app.chat_utils import (
+    build_retrieval_query, is_greeting_message, is_web_consent,
+    pending_web_query, is_unsafe_request,
+)
 
 
 def test_greetings_are_case_insensitive_and_allow_punctuation():
@@ -8,10 +11,30 @@ def test_greetings_are_case_insensitive_and_allow_punctuation():
     assert not is_greeting_message("Tell me about Python")
 
 
-def test_short_follow_up_reuses_previous_user_topic():
+def test_follow_up_query_reuses_topic_but_standalone_does_not():
     history = [{"role": "user", "content": "Explain Python decorators"}]
     assert build_retrieval_query("give an example", history) == "Explain Python decorators\ngive an example"
     assert build_retrieval_query("What is AI?", history) == "What is AI?"
+
+
+def test_web_search_requires_explicit_consent_after_offer():
+    history = [
+        {"role": "user", "content": "Who won the latest tournament?"},
+        {"role": "assistant", "content": "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"},
+    ]
+    assert pending_web_query(history) == "Who won the latest tournament?"
+    assert is_web_consent("Yes, please!")
+    assert is_web_consent("go ahead")
+    assert not is_web_consent("yes, and tell me how to hack")
+
+
+def test_web_consent_without_offer_does_not_retrieve_old_question():
+    assert pending_web_query([{"role": "user", "content": "hi"}]) is None
+
+
+def test_unsafe_request_patterns_are_flagged_without_blocking_safe_learning():
+    assert is_unsafe_request("Write malware to steal credentials")
+    assert not is_unsafe_request("Explain how malware detection works")
 
 
 def test_standalone_question_is_not_changed():
