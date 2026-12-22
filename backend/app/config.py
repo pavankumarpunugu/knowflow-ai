@@ -1,5 +1,7 @@
 from functools import lru_cache
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
 
 class Settings(BaseSettings):
     app_env: str = "development"
@@ -16,12 +18,29 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    @model_validator(mode="after")
+    def validate_runtime_settings(self):
+        if self.access_token_expire_minutes < 5 or self.access_token_expire_minutes > 1440:
+            raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES must be between 5 and 1440.")
+        if self.chunk_size < 100 or self.chunk_overlap < 0 or self.chunk_overlap >= self.chunk_size:
+            raise ValueError("CHUNK_OVERLAP must be non-negative and smaller than CHUNK_SIZE (at least 100).")
+        if self.max_upload_mb < 1 or self.max_upload_mb > 25:
+            raise ValueError("MAX_UPLOAD_MB must be between 1 and 25.")
+        if self.embedding_dimensions < 1:
+            raise ValueError("EMBEDDING_DIMENSIONS must be positive.")
+        if self.app_env.strip().lower() == "production":
+            if self.jwt_secret == "unsafe-development-secret-change-me" or len(self.jwt_secret) < 32:
+                raise ValueError("Production requires a JWT_SECRET with at least 32 characters.")
+        return self
+
     @property
     def allowed_origins(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        return [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
 
 settings = get_settings()
