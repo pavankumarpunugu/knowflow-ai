@@ -44,6 +44,12 @@ def pending_web_query(history: list[dict] | None) -> str | None:
 def normalize_web_query(question: str) -> str:
     """Normalize common misspellings and conversational phrasing before public search."""
     text = re.sub(r"\s+", " ", question.strip())
+    # Remove natural-language search commands; providers should receive only the topic.
+    text = re.sub(
+        r"^(?:please\s+)?(?:search|look\s+up|find)\s+(?:(?:in|on)\s+)?(?:the\s+)?(?:web|internet)\s+(?:(?:for|about)\s+)?",
+        "", text, flags=re.IGNORECASE,
+    ).strip()
+    text = re.sub(r"^(?:please\s+)?(?:search|look\s+up|find)\s+(?:for|about)\s+", "", text, flags=re.IGNORECASE).strip()
     corrections = {
         "captail": "capital", "capitol": "capital", "capitol city": "capital city",
         "indai": "india", "teh": "the", "whta": "what", "whats": "what is",
