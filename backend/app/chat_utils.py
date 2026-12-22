@@ -39,17 +39,17 @@ def pending_web_query(history: list[dict] | None) -> str | None:
 
 def normalize_web_query(question: str) -> str:
     """Normalize common misspellings and conversational phrasing before public search."""
-    text = re.sub(r"\\s+", " ", question.strip())
+    text = re.sub(r"\s+", " ", question.strip())
     corrections = {
         "captail": "capital", "capitol": "capital", "capitol city": "capital city",
-        "indai": "india", " teh ": " the ", "whta": "what", "whats": "what is",
-        "recieve": "receive", "definately": "definitely", " goverment ": " government ",
+        "indai": "india", "teh": "the", "whta": "what", "whats": "what is",
+        "recieve": "receive", "definately": "definitely", "goverment": "government",
     }
     padded = f" {text} "
     for wrong, right in corrections.items():
-        padded = re.sub(rf"\\b{re.escape(wrong)}\\b", right, padded, flags=re.IGNORECASE)
-    text = re.sub(r"\\s+", " ", padded).strip()
-    text = re.sub(r"\\bcapital city of\\b", "capital of", text, flags=re.IGNORECASE)
+        padded = re.sub(rf"\b{re.escape(wrong)}\b", right, padded, flags=re.IGNORECASE)
+    text = re.sub(r"\s+", " ", padded).strip()
+    text = re.sub(r"\bcapital city of\\b", "capital of", text, flags=re.IGNORECASE)
     return text.rstrip(" ?.!")
 
 def is_web_consent(question: str) -> bool:
