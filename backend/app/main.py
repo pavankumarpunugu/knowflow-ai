@@ -137,12 +137,12 @@ def _wikipedia_fallback(query: str, limit: int = 3) -> list[dict]:
     try:
         # Conversational question words can hide the useful search concepts.
         search_terms = re.sub(
-            r"\\b(?:who|what|when|where|why|how|did|does|is|are|was|were|the|a|an|explain|tell|me|about|invented|inventor|of)\\b",
+            r"\b(?:who|what|when|where|why|how|did|does|is|are|was|were|the|a|an|explain|tell|me|about|invented|inventor|of)\b",
             " ",
             query,
             flags=re.IGNORECASE,
         )
-        search_terms = re.sub(r"\\s+", " ", search_terms).strip()
+        search_terms = re.sub(r"\s+", " ", search_terms).strip()
         search_query = f"{search_terms} history invention".strip() or query
         params = urlencode({
             "action": "query",
