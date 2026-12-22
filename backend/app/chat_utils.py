@@ -56,7 +56,7 @@ def normalize_web_query(question: str) -> str:
     ).strip()
     text = re.sub(r"^(?:please\s+)?(?:search|look\s+up|find)\s+(?:for|about)\s+", "", text, flags=re.IGNORECASE).strip()
     # Reduce common factual-question wrappers to the searchable subject.
-    text = re.sub(r"^(?:please\s+)?(?:can you\s+)?(?:what|how)\s+(?:does|do|is|are)\s+", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^(?:please\s+)?(?:can you\s+)?(?:what|how)\s+(?:does|do|is|are)\s+(?:the\s+)?", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^(?:please\s+)?(?:can you\s+)?(?:explain|describe|define)\s+", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\b(?:do|does)\s*\??$", "", text, flags=re.IGNORECASE).strip()
     corrections = {
@@ -87,7 +87,7 @@ def normalize_knowledge_query(question: str) -> str:
     text = re.sub(r"^\s*(?:\d{1,3}\s*[.)]|[-*•])\s*", "", text)
     patterns = (
         r"^(?:please\s+)?(?:can you\s+)?(?:explain|describe|define)\s+",
-        r"^(?:please\s+)?(?:what|how)\s+(?:does|do|is|are)\s+",
+        r"^(?:please\s+)?(?:what|how)\s+(?:does|do|is|are)\s+(?:the\s+)?",
         r"^(?:please\s+)?(?:tell me|give me)\s+(?:about|the meaning of)\s+",
     )
     for pattern in patterns:
