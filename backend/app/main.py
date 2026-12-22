@@ -14,7 +14,7 @@ from .security import hash_password, verify_password, create_access_token, get_c
 from .ingestion import extract_text, chunk_pages
 from .ai import embed_texts, answer_stream
 from .retrieval import retrieve
-from .chat_utils import is_greeting_message, build_retrieval_query, pending_web_query, is_web_consent, is_web_decline, is_unsafe_request, normalize_web_query
+from .chat_utils import is_greeting_message, build_retrieval_query, pending_web_query, is_web_consent, is_web_decline, is_unsafe_request, normalize_web_query, normalize_knowledge_query
 from ddgs import DDGS
 from urllib.parse import urlencode, quote
 from urllib.request import Request, urlopen
@@ -262,7 +262,7 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
         if choice_action and previous_rows and previous_rows[0].role == "assistant":
             previous_rows[0].content = (f"Searching the web for: {consented_query}" if web_mode else "Web search declined. Staying within your Knowledge Base.")
         has_documents = db.scalar(select(Document.id).where(Document.owner_id == user.id).limit(1)) is not None
-        retrieval_query = build_retrieval_query(payload.question, history)
+        retrieval_query = normalize_knowledge_query(build_retrieval_query(payload.question, history))
         # Web search is strictly opt-in and only follows an explicit offer in this conversation.
         matches = retrieve(db, user.id, retrieval_query) if has_documents and not is_greeting and not unsafe_request and not web_mode and not declined_web else []
         context_parts, sources = [], []
