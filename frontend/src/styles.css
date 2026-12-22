@@ -158,3 +158,11 @@ body{overflow:hidden}
 .web-choice-secondary{border:1px solid #3d4964;background:#1a263c;color:#c8d2e4}
 .web-choice-secondary:hover:not(:disabled){background:#25334e;border-color:#596888}
 @media(max-width:560px){.web-choice-actions{display:grid;grid-template-columns:1fr}.web-choice-actions button{width:100%}}
+
+
+/* Explicit, vertically separated web-consent actions */
+.web-choice-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:min(100%,340px);margin:18px 0 4px}
+.web-choice-actions button{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;padding:11px 16px;border-radius:11px;font-size:13px;line-height:1.35;white-space:normal;text-align:center}
+.web-choice-primary{background:#7568d7;border:1px solid #8d80f1;color:#fff}
+.web-choice-secondary{background:#182238;border:1px solid #465371;color:#d3dced}
+.web-choice-actions button:focus-visible{outline:2px solid #b5aaff;outline-offset:3px}
