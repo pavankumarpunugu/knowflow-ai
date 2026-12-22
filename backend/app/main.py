@@ -143,7 +143,7 @@ def _wikipedia_fallback(query: str, limit: int = 3) -> list[dict]:
             flags=re.IGNORECASE,
         )
         search_terms = re.sub(r"\s+", " ", search_terms).strip()
-        search_query = f"{search_terms} history invention".strip() or query
+        search_query = search_terms or query
         params = urlencode({
             "action": "query",
             "generator": "search",
@@ -172,7 +172,7 @@ def _wikipedia_fallback(query: str, limit: int = 3) -> list[dict]:
                 results.append({
                     "title": title,
                     "url": url,
-                    "snippet": extract[:2400],
+                    "snippet": extract[:6000],
                     "domain": "en.wikipedia.org",
                 })
         return results
