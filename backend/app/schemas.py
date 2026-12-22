@@ -27,6 +27,8 @@ class DocumentResponse(BaseModel):
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     conversation_id: int | None = Field(default=None, ge=1)
+    web_search_consent: bool = False
+    web_search_declined: bool = False
 
     @field_validator("question")
     @classmethod
