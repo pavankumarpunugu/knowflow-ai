@@ -94,3 +94,10 @@ class InMemoryRateLimiter:
 
 
 rate_limiter = InMemoryRateLimiter()
+
+
+def login_failed_ip_rate_limit_key(email: str, client_ip: str) -> str:
+    """Return a privacy-preserving failed-login key scoped to email and client IP."""
+    normalized_email = email.strip().casefold()
+    digest = hashlib.sha256(normalized_email.encode("utf-8")).hexdigest()
+    return f"auth:failed-pair:{digest}:{client_ip}"
