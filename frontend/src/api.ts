@@ -14,6 +14,12 @@ export class ApiError extends Error {
   }
 }
 
+function notifySessionExpired(status: number) {
+  if (status === 401 && token.get() && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('knowflow:session-expired'))
+  }
+}
+
 function errorMessage(body: any, fallback: string) {
   if (typeof body?.message === 'string' && body.message.trim()) return body.message
   const detail = body?.detail
@@ -32,6 +38,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(API + path, { ...options, headers })
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
+    notifySessionExpired(response.status)
     throw new ApiError(errorMessage(body, 'Request failed (' + response.status + ')'), response.status)
   }
   if (response.status === 204) return undefined as T
@@ -99,6 +106,7 @@ export const api = {
     })
     if (!response.ok) {
       const body = await response.json().catch(() => ({}))
+      notifySessionExpired(response.status)
       throw new ApiError(errorMessage(body, 'Unable to answer question (' + response.status + ')'), response.status)
     }
     const reader = response.body?.getReader()
