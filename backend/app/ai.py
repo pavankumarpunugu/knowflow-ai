@@ -5,7 +5,7 @@ from .config import settings
 
 @lru_cache(maxsize=1)
 def embedding_model() -> TextEmbedding:
-    return TextEmbedding(model_name=settings.embedding_model)
+    return TextEmbedding(model_name=settings.embedding_model, cache_dir=settings.embedding_cache_dir)
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
     if not texts:
