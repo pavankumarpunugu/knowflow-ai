@@ -50,6 +50,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
             )
         raise HTTPException(401, "Incorrect email or password.")
 
+    rate_limiter.clear(email_key)
     if password_hash_needs_upgrade(user.password_hash):
         user.password_hash = hash_password(payload.password)
         db.commit()
