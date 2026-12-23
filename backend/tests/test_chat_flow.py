@@ -6,6 +6,7 @@ import pytest
 from fastapi import HTTPException
 
 from app import main
+from app.api.routers import chat as chat_router
 from app.schemas import AskRequest
 
 
@@ -96,7 +97,7 @@ def test_failed_web_search_preserves_original_permission_offer(monkeypatch):
     def fail_search(query):
         raise RuntimeError("temporary search provider failure")
 
-    monkeypatch.setattr(main, "search_web", fail_search)
+    monkeypatch.setattr(chat_router, "search_web", fail_search)
     payload = AskRequest(question="Yes", conversation_id=11, web_search_consent=True)
 
     with pytest.raises(HTTPException) as error:
