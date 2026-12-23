@@ -16,6 +16,7 @@ from .security import hash_password, verify_password, create_access_token, get_c
 from .ingestion import extract_text, chunk_pages
 from .ai import embed_texts, answer_stream
 from .retrieval import retrieve
+from .evaluation import resolve_cited_sources
 from .chat_utils import is_greeting_message, build_retrieval_query, pending_web_query, is_web_consent, is_web_decline, is_unsafe_request, normalize_web_query, normalize_knowledge_query
 from ddgs import DDGS
 from urllib.parse import urlencode
