@@ -122,7 +122,7 @@ def chunk_pages(pages: list[tuple[int, str]], size: int, overlap: int) -> list[t
                 if prefix and len(prefix) + 1 + len(paragraph) > size:
                     first_capacity = size - len(prefix) - 1
                     parts = _split_long_text(paragraph, first_capacity, min(overlap, first_capacity // 2))
-                    first_chunk = f"{prefix}\\n{parts[0]}"
+                    first_chunk = f"{prefix}\n{parts[0]}"
                     if len(parts) == 1:
                         current = first_chunk
                     else:
@@ -130,7 +130,7 @@ def chunk_pages(pages: list[tuple[int, str]], size: int, overlap: int) -> list[t
                         chunks.extend((page, part) for part in parts[1:-1])
                         current = parts[-1]
                 else:
-                    current = f"{prefix}\\n{paragraph}" if prefix else paragraph
+                    current = f"{prefix}\n{paragraph}" if prefix else paragraph
             else:
                 current = candidate
         if current:
