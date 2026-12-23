@@ -70,6 +70,10 @@ class InMemoryRateLimiter:
             return max(1, ceil(window_seconds - (current - events[0])))
         return None
 
+    def clear(self, key: str) -> None:
+        with self._lock:
+            self._events.pop(key, None)
+
     def retry_after(
         self, key: str, limit: int, window_seconds: int, now: float | None = None
     ) -> int | None:
