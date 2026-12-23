@@ -77,9 +77,10 @@ def test_login_endpoint_limits_failed_attempts_per_email(monkeypatch):
             return SimpleNamespace(password_hash="not-used")
 
     payload = auth.LoginRequest(email="victim@example.com", password="wrong-password")
+    request = SimpleNamespace(state=SimpleNamespace(client_ip="203.0.113.7"))
     for _ in range(5):
         with pytest.raises(HTTPException) as exc:
-            auth.login(payload, FakeDb())
+            auth.login(payload, request, FakeDb())
         assert exc.value.status_code == 401
 
     with pytest.raises(HTTPException) as exc:
@@ -95,6 +96,7 @@ def test_successful_login_resets_failed_email_counter(monkeypatch):
     monkeypatch.setattr(auth, "rate_limiter", limiter)
     monkeypatch.setattr(auth, "verify_password", lambda password, encoded: True)
     payload = auth.LoginRequest(email="person@example.com", password="correct-password")
+    request = SimpleNamespace(state=SimpleNamespace(client_ip="203.0.113.8"))
     key = login_email_rate_limit_key(payload.email)
     for _ in range(4):
         limiter.check(key, 5, 900)
