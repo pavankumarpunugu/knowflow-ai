@@ -95,14 +95,18 @@ async def upload_document(file: UploadFile = File(...), user: User = Depends(get
         pieces = chunk_pages(extract_text(filename, data), settings.chunk_size, settings.chunk_overlap)
         if not pieces:
             raise ValueError("No extractable text was found in this document.")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except Exception:
+        logger.exception("Document extraction failed for user_id=%s", user.id)
+        raise HTTPException(400, "The uploaded file could not be parsed. Check that it is a valid, readable PDF, DOCX, or TXT file.")
+    try:
         vectors = []
         for start in range(0, len(pieces), 64):
             vectors.extend(embed_texts([piece for _, piece in pieces[start:start + 64]]))
-    except (ValueError, RuntimeError) as exc:
-        raise HTTPException(400, str(exc))
     except Exception:
-        logger.exception("Document extraction or embedding failed for user_id=%s", user.id)
-        raise HTTPException(502, "Document processing failed. Check the file and retry in a moment.")
+        logger.exception("Document embedding failed for user_id=%s", user.id)
+        raise HTTPException(502, "The embedding model could not process this document. Please retry in a moment.")
     document = Document(
         owner_id=user.id,
         filename=filename[:255],
