@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse, Response
 from .config import settings
 from .database import initialize_database
 from .rate_limit import rate_limiter, resolve_client_ip
-from .api.routers.health import router as health_router
+from .api.routers.health import router as health_router, health
 from .api.routers.auth import router as auth_router
 from .api.routers.documents import router as documents_router
 from .api.routers.conversations import router as conversations_router
