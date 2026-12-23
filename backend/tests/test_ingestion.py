@@ -93,3 +93,13 @@ def test_paragraph_boundary_chunks_include_word_safe_overlap_when_it_fits():
     assert len(chunks) == 2
     assert "theta iota kappa" in chunks[1][1]
     assert chunks[1][1].endswith(second)
+
+
+def test_paragraph_overlap_is_preserved_when_following_paragraph_needs_splitting():
+    first = " ".join(f"first{i}" for i in range(10))
+    second = " ".join(f"second{i}" for i in range(11))
+    chunks = [content for _, content in chunk_pages([(1, first + "\\n\\n" + second)], 100, 20)]
+    assert len(chunks) >= 3
+    assert chunks[0].split()[-3:] == chunks[1].split()[:3]
+    assert set(chunks[1].split()).intersection(chunks[2].split())
+    assert all(len(chunk) <= 100 for chunk in chunks)
