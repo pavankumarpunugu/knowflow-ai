@@ -22,4 +22,5 @@ RUN useradd --create-home --uid 10001 appuser \
 ENV HOME=/home/appuser
 USER appuser
 EXPOSE 8000
+WORKDIR /app/backend
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]
