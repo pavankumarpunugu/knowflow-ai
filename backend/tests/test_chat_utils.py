@@ -124,4 +124,4 @@ def test_web_search_followup_includes_previous_topic():
         {"role": "user", "content": "tell me more"},
         {"role": "assistant", "content": "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"},
     ]
-    assert pending_web_query(history) == "Explain Python decorators\\ntell me more"
+    assert pending_web_query(history) == "Explain Python decorators\ntell me more"
