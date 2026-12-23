@@ -69,9 +69,14 @@ def _split_long_text(text: str, size: int, overlap: int) -> list[str]:
         part = remaining[:boundary].strip()
         if part:
             result.append(part)
-        next_start = max(boundary - overlap, 0)
+        # Cap effective overlap at half a chunk. This guarantees forward
+        # progress even when a valid configuration requests very high overlap.
+        effective_overlap = min(overlap, size // 2)
+        next_start = max(boundary - effective_overlap, 1)
         while next_start < len(remaining) and remaining[next_start].isspace():
             next_start += 1
+        if next_start >= len(remaining):
+            next_start = boundary
         remaining = remaining[next_start:]
     if remaining:
         result.append(remaining)
@@ -83,8 +88,9 @@ def chunk_pages(pages: list[tuple[int, str]], size: int, overlap: int) -> list[t
         raise ValueError("Invalid chunk size/overlap configuration.")
     chunks: list[tuple[int, str]] = []
     for page, raw in pages:
-        normalized = raw.replace("\\r\\n", "\\n").replace("\\r", "\\n")
-        paragraphs = [" ".join(part.split()) for part in normalized.split("\\n") if part.strip()]
+        # Normalize actual newline characters before splitting paragraphs.
+        normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
+        paragraphs = [" ".join(part.split()) for part in normalized.split("\n") if part.strip()]
         current = ""
         for paragraph in paragraphs:
             if len(paragraph) > size:
@@ -93,7 +99,7 @@ def chunk_pages(pages: list[tuple[int, str]], size: int, overlap: int) -> list[t
                     current = ""
                 chunks.extend((page, part) for part in _split_long_text(paragraph, size, overlap))
                 continue
-            candidate = f"{current}\\n{paragraph}".strip() if current else paragraph
+            candidate = f"{current}\n{paragraph}".strip() if current else paragraph
             if current and len(candidate) > size:
                 chunks.append((page, current))
                 current = paragraph
