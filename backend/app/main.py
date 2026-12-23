@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, Depends, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 import re
@@ -46,7 +46,12 @@ def startup():
     initialize_database()
 
 @app.get("/api/health")
-def health():
+def health(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        logger.exception("Health check failed: database is unavailable")
+        raise HTTPException(503, "Database is temporarily unavailable.")
     return {"status": "ok", "service": "knowflow-api"}
 
 @app.post("/api/auth/register", response_model=TokenResponse, status_code=201)
