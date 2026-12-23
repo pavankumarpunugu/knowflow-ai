@@ -379,8 +379,19 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
                         answer_parts.append(delta)
                         yield "data: " + json.dumps({"token": delta}) + "\n\n"
             answer_text = "".join(answer_parts)
-            cited = set(re.findall(r"\b[SW]\d+\b", answer_text))
-            cited_sources = [source for source in sources if source["label"] in cited] or sources
+            cited_sources, invalid_citations = resolve_cited_sources(answer_text, sources)
+            if invalid_citations:
+                logger.warning(
+                    "Model returned invalid source labels=%s for conversation_id=%s",
+                    sorted(invalid_citations), conversation_id,
+                )
+                answer_text = re.sub(
+                    r"\[([SW]\d+)\]",
+                    lambda match: "" if match.group(1) in invalid_citations else match.group(0),
+                    answer_text,
+                )
+                if not cited_sources:
+                    answer_text += "\n\nI could not verify the source references returned for this answer. Please retry or inspect the retrieved evidence."
             source_json = json.dumps(cited_sources)
             db.add(ChatMessage(conversation_id=conversation_id, role="assistant", content=answer_text, sources_json=source_json))
             db.commit()
