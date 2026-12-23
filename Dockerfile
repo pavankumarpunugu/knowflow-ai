@@ -2,19 +2,23 @@
 FROM node:22-alpine AS frontend-build
 WORKDIR /web
 COPY frontend/package*.json ./
-RUN npm install
+RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000
+ENV EMBEDDING_CACHE_DIR=/opt/fastembed-cache
 WORKDIR /app
 COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
+# Pre-download the default embedding model at build time so first requests do
+# not need network access or a cold model download on the Render instance.
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='sentence-transformers/all-MiniLM-L6-v2', cache_dir='/opt/fastembed-cache')"
 COPY backend/ ./backend/
 COPY --from=frontend-build /web/dist ./backend/static
-WORKDIR /app/backend
-RUN useradd --create-home --uid 10001 appuser
+RUN useradd --create-home --uid 10001 appuser \
+    && chown -R appuser:appuser /opt/fastembed-cache /home/appuser /app
 ENV HOME=/home/appuser
 USER appuser
 EXPOSE 8000
