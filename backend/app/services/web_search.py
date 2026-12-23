@@ -1,9 +1,27 @@
+import ipaddress
 import json
 import re
 from ddgs import DDGS
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
 from ..chat_utils import normalize_web_query
+
+def _is_safe_source_url(value: str) -> bool:
+    try:
+        parsed = urlparse(value)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            return False
+        parsed.port  # Validate malformed ports before exposing the link to clients.
+        try:
+            address = ipaddress.ip_address(parsed.hostname)
+            if not address.is_global:
+                return False
+        except ValueError:
+            pass
+        return True
+    except ValueError:
+        return False
+
 
 def _wikipedia_fallback(query: str, limit: int = 3) -> list[dict]:
     """Retrieve relevant article history, not only introductory summaries."""
@@ -41,7 +59,7 @@ def _wikipedia_fallback(query: str, limit: int = 3) -> list[dict]:
             title = (item.get("title") or "").strip()
             extract = re.sub(r"\s+", " ", (item.get("extract") or "")).strip()
             url = (item.get("fullurl") or "").strip()
-            if title and extract and url.startswith("https://"):
+            if title and extract and _is_safe_source_url(url):
                 results.append({
                     "title": title,
                     "url": url,
@@ -68,7 +86,7 @@ def search_web(query: str, limit: int = 6) -> list[dict]:
             url = (row.get("href") or row.get("url") or "").strip()
             title = (row.get("title") or "Web result").strip()
             body = (row.get("body") or row.get("snippet") or "").strip()
-            if not url.startswith(("https://", "http://")) or url in seen or len(body) < 45:
+            if not _is_safe_source_url(url) or url in seen or len(body) < 45:
                 continue
             # Reject generic search-engine landing pages and results that do not match the topic.
             searchable_text = f"{title} {body} {url}".lower()
