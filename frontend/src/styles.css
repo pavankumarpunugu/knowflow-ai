@@ -166,3 +166,8 @@ body{overflow:hidden}
 .web-choice-primary{background:#7568d7;border:1px solid #8d80f1;color:#fff}
 .web-choice-secondary{background:#182238;border:1px solid #465371;color:#d3dced}
 .web-choice-actions button:focus-visible{outline:2px solid #b5aaff;outline-offset:3px}
+
+
+.copy-answer{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 9px;border:1px solid rgba(133,148,180,.2);border-radius:7px;background:transparent;color:#8997b2;font-size:10px;transition:color .15s,border-color .15s,background .15s}
+.copy-answer:hover{color:#d6d0ff;border-color:#655ca9;background:#171e32}
+.copy-answer:focus-visible{outline:2px solid #a99aff;outline-offset:2px}
