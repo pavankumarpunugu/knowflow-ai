@@ -13,8 +13,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r backend/requirements.txt pytest pip-audit
-      - name: Install FastEmbed text runtime without optional image dependencies
+      - name: Install FastEmbed text runtime without image dependencies
         run: pip install --no-deps fastembed==0.10.0
+      - name: Apply and verify FastEmbed text-only compatibility patch
+        run: python backend/patch_fastembed_text_only.py
       - run: pytest
         working-directory: backend
         env:
