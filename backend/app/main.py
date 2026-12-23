@@ -37,7 +37,7 @@ app.add_middleware(
 _ROUTE_LIMITS = {
     ("POST", "/api/auth/login"): (10, 60),
     ("POST", "/api/auth/register"): (5, 3600),
-    ("POST", "/api/documents"): (5, 3600),
+    ("POST", "/api/documents"): (20, 3600),
     ("POST", "/api/chat/stream"): (30, 60),
 }
 
@@ -77,6 +77,7 @@ async def add_security_and_rate_limit_headers(request: Request, call_next):
             request.headers.get("cf-connecting-ip"),
             request.headers.get("cf-ray"),
         )
+        request.state.client_ip = remote
         # A shared API bucket protects read/write endpoints not covered by
         # narrower route-specific limits (including conversation operations).
         retry_after = rate_limiter.check(f"api:{remote}", limit=120, window_seconds=60)
@@ -100,7 +101,7 @@ async def add_security_and_rate_limit_headers(request: Request, call_next):
                 if path == "/api/chat/stream":
                     retry_after = rate_limiter.check(f"chat-token:{token_key}", 30, 60)
                 else:
-                    retry_after = rate_limiter.check(f"upload-token:{token_key}", 5, 3600)
+                    retry_after = rate_limiter.check(f"upload-token:{token_key}", 20, 3600)
                 if retry_after is not None:
                     response = JSONResponse(
                         status_code=429,
