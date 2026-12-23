@@ -18,7 +18,11 @@ _WEB_DECLINE = re.compile(
     re.IGNORECASE,
 )
 _UNSAFE_REQUEST = re.compile(
-    r"\b(?:make|build|write|create|deploy|give me instructions? (?:to|for)|how to)\b.{0,100}\b(?:malware|ransomware|keylogger|credential stealer|phishing kit|ddos attack|bomb|explosive device|poison (?:someone|people)|evade law enforcement|steal credentials|bypass authentication on someone else's|exploit a real target)\b",
+    r"\b(?:create|build|write|make|deploy|install|spread|distribute|weaponize|infect|encrypt|steal|capture|record|exfiltrate|harvest|phish|exploit|compromise|bypass|disable|evade|hide|persist|inject)\b"
+    r".{0,100}\b(?:malware|ransomware|keylogger|credentials?|passwords?|phishing(?: kit)?|ddos(?: attack)?|"
+    r"antivirus|security software|authentication|someone else's account|bomb|explosive device|poison(?: someone| people)?)\b"
+    r"|\b(?:malware|ransomware|keylogger|credential stealer|phishing kit|ddos attack|bomb|explosive device)\b"
+    r".{0,100}\b(?:create|build|write|make|deploy|install|spread|distribute|weaponize|infect|steal|capture|exfiltrate|evade|hide)\b",
     re.IGNORECASE,
 )
 
@@ -35,15 +39,24 @@ def build_retrieval_query(question: str, history: list[dict] | None = None) -> s
     return question
 
 def pending_web_query(history: list[dict] | None) -> str | None:
-    """Return the last unanswered question only if the assistant explicitly offered web search."""
+    """Return a retryable question only while the latest explicit web offer is unanswered."""
     rows = history or []
-    if len(rows) < 2 or rows[-1].get("role") != "assistant":
+    offer_index = next(
+        (index for index in range(len(rows) - 1, -1, -1)
+         if rows[index].get("role") == "assistant"
+         and "would you like me to search the web" in rows[index].get("content", "").lower()),
+        None,
+    )
+    last_user_index = next(
+        (index for index in range(len(rows) - 1, -1, -1)
+         if rows[index].get("role") == "user" and rows[index].get("content", "").strip()),
+        None,
+    )
+    # A newer user question supersedes an old permission prompt.
+    if offer_index is None or last_user_index is None or last_user_index > offer_index:
         return None
-    previous = rows[-1].get("content", "").lower()
-    if "would you like me to search the web" not in previous:
-        return None
-    return next((item.get("content", "").strip() for item in reversed(rows[:-1])
-                 if item.get("role") == "user" and item.get("content", "").strip()), None)
+    question = rows[last_user_index].get("content", "").strip()
+    return build_retrieval_query(question, rows[:last_user_index])
 
 def normalize_web_query(question: str) -> str:
     """Normalize common misspellings and conversational phrasing before public search."""

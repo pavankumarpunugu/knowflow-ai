@@ -1,3 +1,5 @@
+import { shouldExpireSession } from './session'
+
 const API = import.meta.env.VITE_API_URL ?? ''
 
 export const token = {
@@ -11,6 +13,12 @@ export class ApiError extends Error {
   constructor(message: string, public readonly status: number) {
     super(message)
     this.name = 'ApiError'
+  }
+}
+
+function notifySessionExpired(status: number) {
+  if (shouldExpireSession(status, Boolean(token.get())) && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('knowflow:session-expired'))
   }
 }
 
@@ -32,6 +40,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(API + path, { ...options, headers })
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
+    notifySessionExpired(response.status)
     throw new ApiError(errorMessage(body, 'Request failed (' + response.status + ')'), response.status)
   }
   if (response.status === 204) return undefined as T
@@ -99,6 +108,7 @@ export const api = {
     })
     if (!response.ok) {
       const body = await response.json().catch(() => ({}))
+      notifySessionExpired(response.status)
       throw new ApiError(errorMessage(body, 'Unable to answer question (' + response.status + ')'), response.status)
     }
     const reader = response.body?.getReader()

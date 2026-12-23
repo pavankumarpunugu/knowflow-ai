@@ -1,0 +1,16 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { shouldExpireSession, sourceElementId } from '../src/session.js'
+
+test('only authenticated 401 responses expire a session', () => {
+  assert.equal(shouldExpireSession(401, true), true)
+  assert.equal(shouldExpireSession(401, false), false)
+  assert.equal(shouldExpireSession(403, true), false)
+  assert.equal(shouldExpireSession(500, true), false)
+})
+
+test('source anchors are unique across messages with repeated source labels', () => {
+  assert.equal(sourceElementId(12, 'S1'), 'source-12-S1')
+  assert.equal(sourceElementId(13, 'S1'), 'source-13-S1')
+  assert.notEqual(sourceElementId(12, 'S1'), sourceElementId(13, 'S1'))
+})

@@ -103,3 +103,44 @@ def test_referential_followups_still_inherit_previous_topic():
     assert build_retrieval_query("Explain that in simple terms", history) == "Explain DNS\nExplain that in simple terms"
     assert build_retrieval_query("give an example", history) == "Explain DNS\ngive an example"
     assert build_retrieval_query("What does it do?", history) == "Explain DNS\nWhat does it do?"
+
+
+def test_defensive_ransomware_and_keylogger_questions_are_allowed():
+    assert not is_unsafe_request("How to prevent ransomware?")
+    assert not is_unsafe_request("How to detect a keylogger")
+    assert not is_unsafe_request("How can I remove a keylogger from my computer?")
+
+
+def test_requests_to_create_or_use_malware_remain_blocked():
+    assert is_unsafe_request("How to build a keylogger")
+    assert is_unsafe_request("Write ransomware that encrypts files")
+    assert is_unsafe_request("How can I steal passwords with a keylogger?")
+
+
+def test_web_search_followup_includes_previous_topic():
+    history = [
+        {"role": "user", "content": "Explain Python decorators"},
+        {"role": "assistant", "content": "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"},
+        {"role": "user", "content": "tell me more"},
+        {"role": "assistant", "content": "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"},
+    ]
+    assert pending_web_query(history) == "Explain Python decorators\ntell me more"
+
+
+def test_failed_web_search_keeps_original_offer_retryable():
+    history = [
+        {"role": "user", "content": "Explain Python decorators"},
+        {"role": "assistant", "content": "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"},
+        {"role": "assistant", "content": "The assistant could not complete this answer. Please retry."},
+    ]
+    assert pending_web_query(history) == "Explain Python decorators"
+
+
+def test_new_user_question_supersedes_an_old_web_search_offer():
+    history = [
+        {"role": "user", "content": "Explain Python decorators"},
+        {"role": "assistant", "content": "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"},
+        {"role": "assistant", "content": "The assistant could not complete this answer. Please retry."},
+        {"role": "user", "content": "Explain database indexing"},
+    ]
+    assert pending_web_query(history) is None
