@@ -1,4 +1,4 @@
-const API = import.meta.env.VITE_API_URL ?? ''
+import { shouldExpireSession } from './session'\n\nconst API = import.meta.env.VITE_API_URL ?? ''
 
 export const token = {
   get: () => localStorage.getItem('knowflow_token'),
@@ -15,7 +15,7 @@ export class ApiError extends Error {
 }
 
 function notifySessionExpired(status: number) {
-  if (status === 401 && token.get() && typeof window !== 'undefined') {
+  if (shouldExpireSession(status, Boolean(token.get())) && typeof window !== 'undefined') {
     window.dispatchEvent(new Event('knowflow:session-expired'))
   }
 }
