@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from ...rate_limit import rate_limiter, login_email_rate_limit_key
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -26,6 +27,13 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/api/auth/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
+    retry_after = rate_limiter.check(login_email_rate_limit_key(payload.email), 5, 900)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many login attempts for this email. Please wait before trying again.",
+            headers={"Retry-After": str(retry_after)},
+        )
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(401, "Incorrect email or password.")

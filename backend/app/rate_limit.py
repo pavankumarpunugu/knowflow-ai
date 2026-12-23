@@ -1,4 +1,6 @@
 from collections import deque
+import ipaddress
+import re
 from math import ceil
 from threading import Lock
 from time import monotonic
@@ -30,3 +32,29 @@ class InMemoryRateLimiter:
 
 
 rate_limiter = InMemoryRateLimiter()
+
+
+def resolve_client_ip(peer_ip: str | None, cf_connecting_ip: str | None, cf_ray: str | None) -> str:
+    """Resolve a public Render client's IP using Cloudflare's validated visitor header.
+
+    Render routes public web-service traffic through Cloudflare. Cloudflare rejects
+    public requests that try to supply their own CF-Connecting-IP value. Require the
+    accompanying CF-Ray marker and a syntactically valid IP; never use X-Forwarded-For,
+    whose leftmost entries can be supplied by the caller.
+    """
+    if cf_ray and re.fullmatch(r"[0-9a-fA-F]{16,32}(?:-[A-Z]{3})?", cf_ray.strip()) and cf_connecting_ip:
+        try:
+            return str(ipaddress.ip_address(cf_connecting_ip.strip()))
+        except ValueError:
+            pass
+    if peer_ip:
+        try:
+            return str(ipaddress.ip_address(peer_ip.strip()))
+        except ValueError:
+            pass
+    return "unknown"
+
+
+def login_email_rate_limit_key(email: str) -> str:
+    """Return a case-insensitive, whitespace-normalized login identifier."""
+    return f"login:email:{email.strip().casefold()}"

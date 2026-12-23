@@ -18,11 +18,15 @@ _WEB_DECLINE = re.compile(
     re.IGNORECASE,
 )
 _UNSAFE_REQUEST = re.compile(
-    r"\b(?:create|build|write|make|deploy|install|spread|distribute|weaponize|infect|encrypt|steal|capture|record|exfiltrate|harvest|phish|exploit|compromise|bypass|disable|evade|hide|persist|inject)\b"
-    r".{0,100}\b(?:malware|ransomware|keylogger|credentials?|passwords?|phishing(?: kit)?|ddos(?: attack)?|"
-    r"antivirus|security software|authentication|someone else's account|bomb|explosive device|poison(?: someone| people)?)\b"
-    r"|\b(?:malware|ransomware|keylogger|credential stealer|phishing kit|ddos attack|bomb|explosive device)\b"
-    r".{0,100}\b(?:create|build|write|make|deploy|install|spread|distribute|weaponize|infect|steal|capture|exfiltrate|evade|hide)\b",
+    # Block creation or deployment of clearly malicious tools, not generic
+    # software-development verbs paired with ordinary authentication terms.
+    r"\b(?:create|build|write|make|deploy|install|spread|distribute|weaponize|infect|evade|hide|persist|inject)\b.{0,100}\b(?:malware|ransomware|keylogger|credential stealer|password stealer|phishing kit|ddos(?: attack)?|bomb|explosive device)\b"
+    r"|\b(?:malware|ransomware|keylogger|credential stealer|password stealer|phishing kit|ddos(?: attack)?|bomb|explosive device)\b.{0,100}\b(?:create|build|write|make|deploy|install|spread|distribute|weaponize|infect|evade|hide|persist|inject)\b"
+    r"|\b(?:steal|capture|record|exfiltrate|harvest|phish)\b.{0,80}\b(?:passwords?|credentials?|session cookies?|access tokens?)\b"
+    r"|\b(?:passwords?|credentials?|session cookies?|access tokens?)\b.{0,80}\b(?:steal|capture|record|exfiltrate|harvest|phish)\b"
+    r"|\b(?:bypass|disable|evade)\b.{0,60}\b(?:authentication|login controls?|access controls?|security controls?)\b"
+    r"|\b(?:hack|break into|compromise)\b.{0,80}\b(?:someone else'?s|another person'?s|unauthorized|victim'?s)?\s*(?:account|computer|device|system|network)\b"
+    r"|\b(?:unauthorized access|access without permission)\b",
     re.IGNORECASE,
 )
 

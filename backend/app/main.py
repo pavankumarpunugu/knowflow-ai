@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from .config import settings
 from .database import initialize_database
-from .rate_limit import rate_limiter
+from .rate_limit import rate_limiter, resolve_client_ip
 from .api.routers.health import router as health_router, health
 from .api.routers.auth import router as auth_router, register, login, me
 from .api.routers.documents import router as documents_router, list_documents, upload_document, delete_document
@@ -40,20 +40,27 @@ async def add_security_and_rate_limit_headers(request: Request, call_next):
     limit = _RATE_LIMITS.get(request.url.path) if request.method == "POST" else None
     if limit:
         count, window = limit
-        remote = request.client.host if request.client else "unknown"
+        remote = resolve_client_ip(
+            request.client.host if request.client else None,
+            request.headers.get("cf-connecting-ip"),
+            request.headers.get("cf-ray"),
+        )
+        # Apply the per-IP bucket to every protected endpoint. Chat also keeps
+        # its per-token bucket so one account cannot evade limits by changing IPs.
+        identities = [f"ip:{remote}"]
         if request.url.path == "/api/chat/stream":
             authorization = request.headers.get("authorization", "")
-            token = authorization.removeprefix("Bearer ").strip()
-            identity = hashlib.sha256(token.encode()).hexdigest()[:20] if token else remote
-        else:
-            identity = remote
-        retry_after = rate_limiter.check(f"{request.url.path}:{identity}", count, window)
-        if retry_after is not None:
-            return JSONResponse(
-                status_code=429,
-                content={"detail": "Too many requests. Please wait before trying again."},
-                headers={"Retry-After": str(retry_after)},
-            )
+            bearer_token = authorization.removeprefix("Bearer ").strip()
+            if bearer_token:
+                identities.append(f"token:{hashlib.sha256(bearer_token.encode()).hexdigest()[:20]}")
+        for identity in identities:
+            retry_after = rate_limiter.check(f"{request.url.path}:{identity}", count, window)
+            if retry_after is not None:
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Too many requests. Please wait before trying again."},
+                    headers={"Retry-After": str(retry_after)},
+                )
 
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")

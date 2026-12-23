@@ -240,3 +240,11 @@ body{overflow:hidden}
 :root[data-theme="light"] .sources-list a{color:#33415d}
 :root[data-theme="light"] .sources-list b{color:#4c5a75}
 :root[data-theme="light"] .sources-list small{color:#65728a}
+
+
+.stopped-status {
+  display: inline-block;
+  margin-top: 0.5rem;
+  color: var(--muted, #8b93a7);
+  font-size: 0.75rem;
+}
