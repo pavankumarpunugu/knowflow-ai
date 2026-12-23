@@ -103,3 +103,13 @@ def test_paragraph_overlap_is_preserved_when_following_paragraph_needs_splitting
     assert chunks[0].split()[-3:] == chunks[1].split()[:3]
     assert set(chunks[1].split()).intersection(chunks[2].split())
     assert all(len(chunk) <= 100 for chunk in chunks)
+
+
+def test_long_paragraph_keeps_overlap_with_previous_chunk():
+    first = " ".join(f"first{i}" for i in range(10))
+    long_paragraph = " ".join(f"long{i}" for i in range(30))
+    chunks = [content for _, content in chunk_pages([(1, first + "\n\n" + long_paragraph)], 100, 20)]
+    assert len(chunks) >= 3
+    assert chunks[0].split()[-3:] == chunks[1].split()[:3]
+    assert set(chunks[1].split()).intersection(chunks[2].split())
+    assert all(len(chunk) <= 100 for chunk in chunks)
