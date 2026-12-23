@@ -39,22 +39,23 @@ def build_retrieval_query(question: str, history: list[dict] | None = None) -> s
     return question
 
 def pending_web_query(history: list[dict] | None) -> str | None:
-    """Return the last unanswered question only if the assistant explicitly offered web search."""
+    """Return a retryable question only while the latest explicit web offer is unanswered."""
     rows = history or []
-    if len(rows) < 2 or rows[-1].get("role") != "assistant":
-        return None
-    previous = rows[-1].get("content", "").lower()
-    if "would you like me to search the web" not in previous:
-        return None
+    offer_index = next(
+        (index for index in range(len(rows) - 1, -1, -1)
+         if rows[index].get("role") == "assistant"
+         and "would you like me to search the web" in rows[index].get("content", "").lower()),
+        None,
+    )
     last_user_index = next(
-        (index for index in range(len(rows) - 2, -1, -1)
+        (index for index in range(len(rows) - 1, -1, -1)
          if rows[index].get("role") == "user" and rows[index].get("content", "").strip()),
         None,
     )
-    if last_user_index is None:
+    # A newer user question supersedes an old permission prompt.
+    if offer_index is None or last_user_index is None or last_user_index > offer_index:
         return None
     question = rows[last_user_index].get("content", "").strip()
-    # A short web-search follow-up must retain the previous user topic.
     return build_retrieval_query(question, rows[:last_user_index])
 
 def normalize_web_query(question: str) -> str:
