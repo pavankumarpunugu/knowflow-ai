@@ -13,13 +13,15 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r backend/requirements.txt pytest pip-audit
+      - name: Install FastEmbed text runtime without optional image dependencies
+        run: pip install --no-deps fastembed==0.10.0
       - run: pytest
         working-directory: backend
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/knowflow
           JWT_SECRET: ci-only-secret-for-test-signing-only-32chars
-      - name: Audit Python dependencies
-        run: pip-audit -r backend/requirements.txt
+      - name: Audit all installed Python dependencies
+        run: pip-audit
   frontend-build:
     runs-on: ubuntu-latest
     steps:
