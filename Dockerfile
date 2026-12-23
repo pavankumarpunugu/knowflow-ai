@@ -11,7 +11,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=8000
 ENV EMBEDDING_CACHE_DIR=/opt/fastembed-cache
 WORKDIR /app
 COPY backend/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir --no-deps fastembed==0.10.0
+# KnowFlow uses FastEmbed's text-only API. Its optional image path is unused,
+# so omit Pillow and install only the audited text/ONNX runtime dependencies.
 # Pre-download the default embedding model at build time so first requests do
 # not need network access or a cold model download on the Render instance.
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='sentence-transformers/all-MiniLM-L6-v2', cache_dir='/opt/fastembed-cache')"
