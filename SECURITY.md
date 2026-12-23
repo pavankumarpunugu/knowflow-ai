@@ -13,7 +13,12 @@ Include the affected component, impact, reproduction steps, and a suggested miti
 - Production API documentation endpoints are disabled. Responses include restrictive browser security headers and API responses are marked non-cacheable.
 - Web result links must be HTTPS, have no embedded credentials, and cannot target literal non-public IP addresses.
 - CI runs backend/frontend tests, dependency audits, container builds, CodeQL, and Gitleaks. Dependabot checks Python, npm, Docker, and GitHub Actions dependencies weekly.
-- FastEmbed is pinned to 0.10.0 and installed without dependencies. A version-guarded text-only compatibility patch prevents eager image imports and removes the unused Pillow-only type alias. KnowFlow uses only `TextEmbedding`; ONNX/text runtime dependencies are declared and audited explicitly.
+- FastEmbed remains installed with its normal declared dependencies because its text-embedding import path currently imports Pillow through FastEmbed's CoreML support module. Removing Pillow breaks application startup; a source-rewriting workaround was brittle and has been removed. KnowFlow calls only FastEmbed's `TextEmbedding` API and does not process images or call Pillow's `ImageMath` APIs.
+
+## Known dependency advisory
+- The current Pillow release available to this build is affected by GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940); the upstream advisory does not list a patched release yet.
+- This is a known, unresolved dependency finding, not a fixed vulnerability. The affected ImageMath operation is not used by KnowFlow's text-only embedding or document-ingestion paths. Keep Pillow and FastEmbed updated, rerun `pip-audit` on every dependency update, and remove this exception only after an upstream patched Pillow release is available and verified.
+- Do not treat the absence of image-upload functionality as proof that the dependency itself is vulnerability-free. Reassess if image processing or untrusted image input is added.
 
 ## Deployment requirements and known limitations
 - Keep the Render service on its public Cloudflare-proxied ingress. Do not expose the same app through a direct/private path and assume the Cloudflare visitor header is trustworthy there.
