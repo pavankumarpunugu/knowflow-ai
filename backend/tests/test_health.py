@@ -39,3 +39,9 @@ def test_security_headers_are_applied_to_api_responses():
     assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
     assert response.headers["Cache-Control"] == "no-store"
     assert response.headers["Strict-Transport-Security"].startswith("max-age=")
+
+
+def test_upload_route_and_token_limits_are_twenty_per_hour():
+    from app.main import _ROUTE_LIMITS
+
+    assert _ROUTE_LIMITS[("POST", "/api/documents")] == (20, 3600)
