@@ -40,7 +40,6 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(401, "Incorrect email or password.")
-    from .security import password_hash_needs_upgrade
     if password_hash_needs_upgrade(user.password_hash):
         user.password_hash = hash_password(payload.password)
         db.commit()
