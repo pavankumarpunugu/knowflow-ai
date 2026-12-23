@@ -2,6 +2,7 @@ from io import BytesIO
 from zipfile import ZipFile
 import pytest
 from docx import Document as DocxDocument
+from pypdf import PdfReader, PdfWriter
 from app.ingestion import chunk_pages, extract_text, validate_upload
 
 
@@ -32,6 +33,17 @@ def test_reject_fake_pdf():
         validate_upload("fake.pdf", b"not really a pdf")
 
 
+def test_pypdf_reader_parses_pdf_writer_output():
+    output = BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    writer.write(output)
+    pdf_bytes = output.getvalue()
+    validate_upload("blank.pdf", pdf_bytes)
+    reader = PdfReader(BytesIO(pdf_bytes), strict=True)
+    assert len(reader.pages) == 1
+
+
 def test_reject_invalid_docx_archive():
     with pytest.raises(ValueError, match="valid Office"):
         validate_upload("fake.docx", b"not a zip archive")
@@ -53,7 +65,6 @@ def test_docx_tables_are_extracted():
     document.save(stream)
     extracted = extract_text("table.docx", stream.getvalue())
     assert "Revenue | $500" in extracted[0][1]
-
 
 
 def test_chunk_pages_normalizes_real_newlines_and_preserves_paragraph_separators():

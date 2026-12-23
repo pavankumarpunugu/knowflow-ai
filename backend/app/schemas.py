@@ -1,21 +1,45 @@
 from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
+
 class RegisterRequest(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=10, max_length=128)
+    password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: EmailStr) -> EmailStr:
+        return str(value).strip().lower()
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Password cannot contain only whitespace.")
+        if any(ord(char) < 32 for char in value):
+            raise ValueError("Password contains unsupported control characters.")
+        return value
+
 
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
 
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: EmailStr) -> EmailStr:
+        return str(value).strip().lower()
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
 
+
 class UserResponse(BaseModel):
     id: int
     email: EmailStr
+
 
 class DocumentResponse(BaseModel):
     id: int
@@ -23,6 +47,7 @@ class DocumentResponse(BaseModel):
     status: str
     chunk_count: int
     created_at: datetime
+
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
@@ -45,6 +70,7 @@ class AskRequest(BaseModel):
         if any(ord(char) < 32 and char not in "\n\t" for char in cleaned):
             raise ValueError("Question contains unsupported control characters.")
         return cleaned
+
 
 class ConversationCreate(BaseModel):
     title: str = Field(default="New chat", min_length=1, max_length=160)

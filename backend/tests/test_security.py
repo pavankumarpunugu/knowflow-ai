@@ -1,7 +1,16 @@
 import pytest
+import jwt
 from passlib.context import CryptContext
-from app.security import hash_password, verify_password, password_hash_needs_upgrade
+
+from app.security import (
+    hash_password,
+    verify_password,
+    password_hash_needs_upgrade,
+    create_access_token,
+    decode_access_token,
+)
 from app.config import Settings
+from app.config import settings as app_settings
 
 
 def test_new_password_hash_uses_pbkdf2_and_verifies():
@@ -25,6 +34,41 @@ def test_legacy_bcrypt_hash_remains_valid_and_is_marked_for_upgrade():
     assert password_hash_needs_upgrade(legacy_hash)
 
 
+def test_created_hs256_token_has_expiry_and_subject():
+    token = create_access_token(42)
+    payload = jwt.decode(token, app_settings.jwt_secret, algorithms=["HS256"], options={"require": ["exp", "sub"]})
+    assert payload["sub"] == "42"
+    assert payload["exp"] > 0
+    assert decode_access_token(token) == 42
+
+
+@pytest.mark.parametrize(
+    "claims",
+    [
+        {"sub": "42"},
+        {"exp": 2_000_000_000},
+        {"exp": 2_000_000_000, "sub": ""},
+        {"exp": 2_000_000_000, "sub": "not-an-id"},
+    ],
+)
+def test_decode_rejects_missing_or_invalid_required_claims(claims):
+    token = jwt.encode(claims, app_settings.jwt_secret, algorithm="HS256")
+    with pytest.raises(jwt.InvalidTokenError):
+        decode_access_token(token)
+
+
+def test_decode_rejects_expired_tokens():
+    token = jwt.encode({"sub": "42", "exp": 1}, app_settings.jwt_secret, algorithm="HS256")
+    with pytest.raises(jwt.ExpiredSignatureError):
+        decode_access_token(token)
+
+
+def test_decode_rejects_non_hs256_algorithm():
+    token = jwt.encode({"sub": "42", "exp": 2_000_000_000}, app_settings.jwt_secret, algorithm="HS384")
+    with pytest.raises(jwt.InvalidTokenError):
+        decode_access_token(token)
+
+
 def test_production_rejects_default_or_short_jwt_secret():
     with pytest.raises(ValueError, match="Production requires"):
         Settings(app_env="production", jwt_secret="unsafe-development-secret-change-me")
@@ -46,3 +90,23 @@ def test_runtime_limits_are_validated():
         Settings(chunk_size=100, chunk_overlap=100)
     with pytest.raises(ValueError):
         Settings(max_upload_mb=0)
+
+
+def test_production_rejects_wildcard_or_non_https_cors_origins():
+    with pytest.raises(ValueError, match="HTTPS"):
+        Settings(
+            app_env="production",
+            jwt_secret="a-generated-secret-with-more-than-32-characters",
+            cors_origins="*",
+        )
+    with pytest.raises(ValueError, match="HTTPS"):
+        Settings(
+            app_env="production",
+            jwt_secret="a-generated-secret-with-more-than-32-characters",
+            cors_origins="http://example.com",
+        )
+
+
+def test_production_rejects_low_diversity_jwt_secret():
+    with pytest.raises(ValueError, match="high-entropy"):
+        Settings(app_env="production", jwt_secret="a" * 48)
