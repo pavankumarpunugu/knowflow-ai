@@ -86,3 +86,26 @@ def test_login_endpoint_limits_failed_attempts_per_email(monkeypatch):
         auth.login(payload, FakeDb())
     assert exc.value.status_code == 429
     assert int(exc.value.headers["Retry-After"]) > 0
+
+
+def test_successful_login_resets_failed_email_counter(monkeypatch):
+    from app.api.routers import auth
+
+    limiter = InMemoryRateLimiter()
+    monkeypatch.setattr(auth, "rate_limiter", limiter)
+    monkeypatch.setattr(auth, "verify_password", lambda password, encoded: True)
+    payload = auth.LoginRequest(email="person@example.com", password="correct-password")
+    key = login_email_rate_limit_key(payload.email)
+    for _ in range(4):
+        limiter.check(key, 5, 900)
+
+    class FakeDb:
+        def scalar(self, statement):
+            return SimpleNamespace(id=7, email="person@example.com", password_hash="stored-hash")
+        def commit(self):
+            pass
+
+    monkeypatch.setattr(auth, "password_hash_needs_upgrade", lambda value: False)
+    result = auth.login(payload, FakeDb())
+    assert result.access_token
+    assert limiter.retry_after(key, 5, 900) is None
