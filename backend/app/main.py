@@ -314,13 +314,18 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
         history = [{"role": item.role, "content": item.content[:2500]} for item in reversed(previous_rows)]
         consented_query = pending_web_query(history) if (payload.web_search_consent or is_web_consent(payload.question)) and not unsafe_request else None
         declined_web_query = pending_web_query(history) if (payload.web_search_declined or is_web_decline(payload.question)) else None
+        web_offer_row = next(
+            (item for item in previous_rows
+             if item.role == "assistant" and "would you like me to search the web" in item.content.lower()),
+            None,
+        )
         web_mode = bool(consented_query)
         declined_web = bool(declined_web_query)
         choice_action = web_mode or declined_web
         query_for_answer = consented_query or payload.question
         # Preserve the original web-search offer until a search actually returns evidence.
-        if declined_web and previous_rows and previous_rows[0].role == "assistant":
-            previous_rows[0].content = "Web search declined. Staying within your Knowledge Base."
+        if declined_web and web_offer_row:
+            web_offer_row.content = "Web search declined. Staying within your Knowledge Base."
         has_documents = db.scalar(select(Document.id).where(Document.owner_id == user.id).limit(1)) is not None
         retrieval_query = normalize_knowledge_query(build_retrieval_query(payload.question, history))
         # Web search is strictly opt-in and only follows an explicit offer in this conversation.
@@ -414,8 +419,8 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
                     answer_text += "\n\nI could not verify the source references returned for this answer. Please retry or inspect the retrieved evidence."
             source_json = json.dumps(cited_sources)
             # Resolve the permission prompt only after retrieval and answer generation both succeed.
-            if web_mode and sources and previous_rows and previous_rows[0].role == "assistant":
-                previous_rows[0].content = "Web search completed. See the retrieved sources below."
+            if web_mode and sources and web_offer_row:
+                web_offer_row.content = "Web search completed. See the retrieved sources below."
             db.add(ChatMessage(conversation_id=conversation_id, role="assistant", content=answer_text, sources_json=source_json))
             db.commit()
             yield "event: final\ndata: " + json.dumps({"answer": answer_text}) + "\n\n"
