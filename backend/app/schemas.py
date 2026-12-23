@@ -9,7 +9,7 @@ class RegisterRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def normalize_email(cls, value: EmailStr) -> EmailStr:
-        return EmailStr(str(value).strip().lower())
+        return str(value).strip().lower()
 
     @field_validator("password")
     @classmethod
