@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { shouldExpireSession, sourceElementId, sourceNavigationTarget } from '../src/session.js'
+import { shouldExpireSession, sourceElementId, sourceNavigationTarget, stoppedAnswer } from '../src/session.js'
 
 test('only authenticated 401 responses expire a session', () => {
   assert.equal(shouldExpireSession(401, true), true)
@@ -27,4 +27,16 @@ test('non-citation links cannot trigger source panel navigation', () => {
   assert.equal(sourceNavigationTarget('#source-12-X1'), null)
   assert.equal(sourceNavigationTarget('#source-not-a-number-S1'), null)
   assert.equal(sourceNavigationTarget(undefined), null)
+})
+
+
+test('stopping generation preserves partial answer and marks it stopped', () => {
+  assert.deepEqual(stoppedAnswer('Partial response so far'), {
+    content: 'Partial response so far',
+    stopped: true,
+  })
+  assert.deepEqual(stoppedAnswer(''), {
+    content: 'Generation stopped before any text was received.',
+    stopped: true,
+  })
 })
