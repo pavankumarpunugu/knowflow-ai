@@ -89,7 +89,7 @@ def test_chunk_overlap_starts_and_ends_on_word_boundaries():
 def test_paragraph_boundary_chunks_include_word_safe_overlap_when_it_fits():
     first = "alpha beta gamma delta epsilon zeta eta theta iota kappa"
     second = "lambda mu nu xi omicron pi rho sigma tau upsilon"
-    chunks = chunk_pages([(1, first + "\\n\\n" + second)], size=100, overlap=20)
+    chunks = chunk_pages([(1, first + "\n\n" + second)], size=100, overlap=20)
     assert len(chunks) == 2
     assert "theta iota kappa" in chunks[1][1]
     assert chunks[1][1].endswith(second)
