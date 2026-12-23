@@ -92,12 +92,15 @@ async def add_security_and_rate_limit_headers(request: Request, call_next):
             )
             return apply_security_headers(response, api_request=True, production=settings.is_production)
 
-        if request.method == "POST" and path == "/api/chat/stream":
+        if request.method == "POST" and path in {"/api/chat/stream", "/api/documents"}:
             authorization = request.headers.get("authorization", "")
             token = authorization.removeprefix("Bearer ").strip()
             if token:
                 token_key = hashlib.sha256(token.encode()).hexdigest()[:20]
-                retry_after = rate_limiter.check(f"chat-token:{token_key}", 30, 60)
+                if path == "/api/chat/stream":
+                    retry_after = rate_limiter.check(f"chat-token:{token_key}", 30, 60)
+                else:
+                    retry_after = rate_limiter.check(f"upload-token:{token_key}", 5, 3600)
                 if retry_after is not None:
                     response = JSONResponse(
                         status_code=429,
