@@ -24,6 +24,7 @@ from urllib.request import Request, urlopen
 from openai import RateLimitError
 
 logger = logging.getLogger(__name__)
+MAX_DOCUMENT_CHUNKS = 5000
 
 app = FastAPI(title="KnowFlow AI API", version="0.1.0", description="Source-grounded enterprise RAG assistant")
 app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
@@ -105,10 +106,19 @@ async def upload_document(file: UploadFile = File(...), user: User = Depends(get
     except Exception:
         logger.exception("Document extraction failed for user_id=%s", user.id)
         raise HTTPException(400, "The uploaded file could not be parsed. Check that it is a valid, readable PDF, DOCX, or TXT file.")
+    if len(pieces) > MAX_DOCUMENT_CHUNKS:
+        raise HTTPException(
+            413,
+            f"This document creates more than {MAX_DOCUMENT_CHUNKS} chunks. Split it into smaller files and upload them separately.",
+        )
     try:
         vectors = []
         for start in range(0, len(pieces), 64):
             vectors.extend(embed_texts([piece for _, piece in pieces[start:start + 64]]))
+        if len(vectors) != len(pieces):
+            raise RuntimeError("The embedding model returned an incomplete vector set.")
+        if any(len(vector) != settings.embedding_dimensions for vector in vectors):
+            raise RuntimeError("The embedding model returned vectors with an unexpected dimension.")
     except Exception:
         logger.exception("Document embedding failed for user_id=%s", user.id)
         raise HTTPException(502, "The embedding model could not process this document. Please retry in a moment.")
