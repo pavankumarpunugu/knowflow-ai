@@ -112,8 +112,22 @@ def chunk_pages(pages: list[tuple[int, str]], size: int, overlap: int) -> list[t
             if len(paragraph) > size:
                 if current:
                     chunks.append((page, current))
-                    current = ""
-                chunks.extend((page, part) for part in _split_long_text(paragraph, size, overlap))
+                    prefix = _overlap_suffix(current, min(overlap, size // 2))
+                    if prefix:
+                        first_capacity = size - len(prefix) - 1
+                        parts = _split_long_text(paragraph, first_capacity, min(overlap, first_capacity // 2))
+                        first_chunk = f"{prefix}\n{parts[0]}"
+                        if len(parts) == 1:
+                            current = first_chunk
+                        else:
+                            chunks.append((page, first_chunk))
+                            chunks.extend((page, part) for part in parts[1:-1])
+                            current = parts[-1]
+                    else:
+                        chunks.extend((page, part) for part in _split_long_text(paragraph, size, overlap))
+                        current = ""
+                else:
+                    chunks.extend((page, part) for part in _split_long_text(paragraph, size, overlap))
                 continue
             candidate = f"{current}\n{paragraph}".strip() if current else paragraph
             if current and len(candidate) > size:
