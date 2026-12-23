@@ -95,10 +95,12 @@ export const api = {
     onConversation: (id: number) => void,
     choice?: 'yes' | 'no',
     onFinal: (answer: string) => void = () => {},
+    signal?: AbortSignal,
   ) => {
     const response = await fetch(API + '/api/chat/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token.get() },
+      signal,
       body: JSON.stringify({
         question,
         conversation_id: conversationId,
