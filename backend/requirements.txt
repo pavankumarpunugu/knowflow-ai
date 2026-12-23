@@ -9,8 +9,8 @@ passlib[bcrypt]>=1.7,<2
 bcrypt<4.1
 python-multipart>=0.0.9
 openai>=1.40,<3
-# FastEmbed is installed separately with --no-deps: KnowFlow uses text embeddings
-# only, so its unused image-processing dependency (Pillow) is intentionally absent.
+# FastEmbed is pinned and installed separately without dependencies. Its
+# unused image imports are patched out; only the text/ONNX runtime is used.
 numpy>=1.26
 onnxruntime>=1.17,!=1.20.0,!=1.24.0,!=1.24.1,<2
 tqdm>=4.66,<5
