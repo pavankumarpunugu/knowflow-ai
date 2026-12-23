@@ -7,7 +7,7 @@
 
 ## Product capabilities
 
-- **Document ingestion:** PDF (selectable text), DOCX, and TXT uploads with validation, page-aware extraction, paragraph-aware chunking, and overlap.
+- **Document ingestion:** PDF (selectable text), DOCX, and TXT uploads with validation, page-aware extraction, paragraph-aware chunking, and overlap. Default upload limit is 15 MB and each document is capped at 5,000 chunks to protect free-tier memory.
 - **Document intelligence:** DOCX tables are extracted alongside paragraphs; scanned/image-only PDFs are detected and reported instead of being silently indexed as empty documents.
 - **Local embeddings:** FastEmbed with `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions), so document embeddings do not require a separate embedding API.
 - **Hybrid retrieval:** PostgreSQL full-text search combined with pgvector cosine similarity, HNSW vector indexing, and GIN full-text indexing.
