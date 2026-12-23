@@ -7,6 +7,13 @@ export const token = {
     : localStorage.removeItem('knowflow_token'),
 }
 
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
 function errorMessage(body: any, fallback: string) {
   if (typeof body?.message === 'string' && body.message.trim()) return body.message
   const detail = body?.detail
@@ -25,7 +32,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(API + path, { ...options, headers })
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
-    throw new Error(errorMessage(body, 'Request failed (' + response.status + ')'))
+    throw new ApiError(errorMessage(body, 'Request failed (' + response.status + ')'), response.status)
   }
   if (response.status === 204) return undefined as T
   return response.json()
@@ -89,7 +96,7 @@ export const api = {
     })
     if (!response.ok) {
       const body = await response.json().catch(() => ({}))
-      throw new Error(errorMessage(body, 'Unable to answer question (' + response.status + ')'))
+      throw new ApiError(errorMessage(body, 'Unable to answer question (' + response.status + ')'), response.status)
     }
     const reader = response.body?.getReader()
     if (!reader) throw new Error('Streaming is unavailable')
