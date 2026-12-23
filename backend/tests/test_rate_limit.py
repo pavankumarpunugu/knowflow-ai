@@ -84,7 +84,7 @@ def test_login_endpoint_limits_failed_attempts_per_email(monkeypatch):
         assert exc.value.status_code == 401
 
     with pytest.raises(HTTPException) as exc:
-        auth.login(payload, FakeDb())
+        auth.login(payload, request, FakeDb())
     assert exc.value.status_code == 429
     assert int(exc.value.headers["Retry-After"]) > 0
 
@@ -98,8 +98,11 @@ def test_successful_login_resets_failed_email_counter(monkeypatch):
     payload = auth.LoginRequest(email="person@example.com", password="correct-password")
     request = SimpleNamespace(state=SimpleNamespace(client_ip="203.0.113.8"))
     key = login_email_rate_limit_key(payload.email)
+    pair_key = auth.login_failed_ip_rate_limit_key(payload.email, "203.0.113.8")
+    for _ in range(49):
+        limiter.check(key, 50, 900)
     for _ in range(4):
-        limiter.check(key, 5, 900)
+        limiter.check(pair_key, 5, 900)
 
     class FakeDb:
         def scalar(self, statement):
@@ -108,9 +111,10 @@ def test_successful_login_resets_failed_email_counter(monkeypatch):
             pass
 
     monkeypatch.setattr(auth, "password_hash_needs_upgrade", lambda value: False)
-    result = auth.login(payload, FakeDb())
+    result = auth.login(payload, request, FakeDb())
     assert result.access_token
-    assert limiter.retry_after(key, 5, 900) is None
+    assert limiter.retry_after(key, 50, 900) is None
+    assert limiter.retry_after(pair_key, 5, 900) is None
 
 
 def test_failed_login_key_is_scoped_to_email_and_ip_and_hides_email():
