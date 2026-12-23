@@ -1,5 +1,6 @@
 from collections import deque
 import ipaddress
+import re
 from math import ceil
 from threading import Lock
 from time import monotonic
@@ -41,7 +42,7 @@ def resolve_client_ip(peer_ip: str | None, cf_connecting_ip: str | None, cf_ray:
     accompanying CF-Ray marker and a syntactically valid IP; never use X-Forwarded-For,
     whose leftmost entries can be supplied by the caller.
     """
-    if cf_ray and cf_connecting_ip:
+    if cf_ray and re.fullmatch(r"[0-9a-fA-F]{16,32}(?:-[A-Z]{3})?", cf_ray.strip()) and cf_connecting_ip:
         try:
             return str(ipaddress.ip_address(cf_connecting_ip.strip()))
         except ValueError:
