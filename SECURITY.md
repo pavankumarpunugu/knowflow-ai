@@ -15,6 +15,7 @@ Include the affected component, impact, reproduction steps, and a suggested miti
 - Production API documentation endpoints are disabled. Responses include restrictive browser security headers and API responses are marked non-cacheable.
 - Web result links must be HTTPS, have no embedded credentials, and cannot target literal non-public IP addresses.
 - CI runs backend/frontend tests, dependency audits, container builds, CodeQL, and Gitleaks. Dependabot checks Python, npm, Docker, and GitHub Actions dependencies weekly.
+- FastEmbed is installed without its optional image-processing dependencies because KnowFlow calls only `TextEmbedding`. The ONNX/text runtime dependencies are declared and audited explicitly; Pillow is not installed in the production image.
 
 ## Deployment requirements and known limitations
 
@@ -22,7 +23,7 @@ Include the affected component, impact, reproduction steps, and a suggested miti
 - The current rate limiter is bounded, thread-safe, in-memory, and per process. It is appropriate only for the current single-instance deployment. Use a shared Redis-compatible store before adding multiple instances/workers; counters reset on restart.
 - The browser currently stores bearer tokens in local storage. A successful same-origin script injection could read them. Keep the CSP strict, do not introduce unsafe HTML rendering or untrusted scripts, and consider moving authentication to Secure, HttpOnly, SameSite cookies with CSRF protection before a higher-assurance production launch.
 - There is no MFA, email verification, account recovery flow, or durable security audit log yet.
-- The transitive Pillow dependency is currently flagged by CVE-2026-137940. The advisory lists no patched release as of 2026-12-23. KnowFlow does not invoke Pillow's ImageMath API, but the dependency remains present and the Python dependency audit is intentionally left failing until an upstream fix is available.
+- Pillow CVE-2026-137940 is avoided by removing Pillow from the text-only FastEmbed runtime dependency set. The application does not use FastEmbed's image embedding API. If image embedding is introduced later, reassess the Pillow dependency and the upstream advisory before enabling it.
 - Rotate production secrets through the hosting provider, never through source control. Changing `JWT_SECRET` invalidates existing sessions.
 - Use a least-privilege database role, TLS-required database connections, managed backups, and restricted database network access. Do not use the example Docker Compose credentials in production.
 
