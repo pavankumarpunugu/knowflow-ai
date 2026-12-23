@@ -58,37 +58,53 @@ def extract_text(filename: str, data: bytes) -> list[tuple[int, str]]:
     raise ValueError("Unsupported file type.")
 
 
+def _overlap_suffix(text: str, overlap: int) -> str:
+    """Return a suffix made only of complete words, no longer than overlap."""
+    if overlap <= 0:
+        return ""
+    words = text.split()
+    selected = []
+    length = 0
+    for word in reversed(words):
+        added = len(word) + (1 if selected else 0)
+        if length + added > overlap:
+            break
+        selected.append(word)
+        length += added
+    return " ".join(reversed(selected))
+
+
 def _split_long_text(text: str, size: int, overlap: int) -> list[str]:
-    """Split oversized paragraphs on word boundaries, retaining a small overlap."""
-    remaining = text.strip()
+    """Split oversized paragraphs on word boundaries with word-safe overlap."""
+    remaining = " ".join(text.split())
     result = []
     while len(remaining) > size:
         boundary = remaining.rfind(" ", 0, size + 1)
         if boundary < size // 2:
+            # An individual token is longer than the chunk budget; it must be
+            # split as a last resort because there is no word boundary.
             boundary = size
         part = remaining[:boundary].strip()
         if part:
             result.append(part)
-        # Cap effective overlap at half a chunk. This guarantees forward
-        # progress even when a valid configuration requests very high overlap.
-        effective_overlap = min(overlap, size // 2)
-        next_start = max(boundary - effective_overlap, 1)
-        while next_start < len(remaining) and remaining[next_start].isspace():
-            next_start += 1
-        if next_start >= len(remaining):
+        desired_start = max(boundary - min(overlap, size // 2), 0)
+        if desired_start == 0:
             next_start = boundary
-        remaining = remaining[next_start:]
+        else:
+            next_space = remaining.find(" ", desired_start)
+            next_start = next_space + 1 if next_space >= 0 else boundary
+            if next_start >= boundary:
+                next_start = boundary
+        remaining = remaining[next_start:].lstrip()
     if remaining:
         result.append(remaining)
     return result
-
 
 def chunk_pages(pages: list[tuple[int, str]], size: int, overlap: int) -> list[tuple[int, str]]:
     if size < 100 or overlap < 0 or overlap >= size:
         raise ValueError("Invalid chunk size/overlap configuration.")
     chunks: list[tuple[int, str]] = []
     for page, raw in pages:
-        # Normalize actual newline characters before splitting paragraphs.
         normalized = raw.replace("\r\n", "\n").replace("\r", "\n")
         paragraphs = [" ".join(part.split()) for part in normalized.split("\n") if part.strip()]
         current = ""
@@ -102,7 +118,10 @@ def chunk_pages(pages: list[tuple[int, str]], size: int, overlap: int) -> list[t
             candidate = f"{current}\n{paragraph}".strip() if current else paragraph
             if current and len(candidate) > size:
                 chunks.append((page, current))
-                current = paragraph
+                prefix = _overlap_suffix(current, overlap)
+                candidate = f"{prefix}\n{paragraph}".strip() if prefix else paragraph
+                # Do not exceed the configured chunk size to force an overlap.
+                current = candidate if len(candidate) <= size else paragraph
             else:
                 current = candidate
         if current:
