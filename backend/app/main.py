@@ -7,7 +7,8 @@ from fastapi.responses import JSONResponse
 from .config import settings
 from .database import initialize_database
 from .rate_limit import rate_limiter
-from .api.routers.health import router as health_router, health, register, login, me
+from .api.routers.health import router as health_router, health
+from .api.routers.auth import router as auth_router, register, login, me
 from .api.routers.documents import router as documents_router, list_documents, upload_document, delete_document
 from .api.routers.conversations import router as conversations_router, list_conversations, create_conversation, get_conversation, rename_conversation, delete_conversation
 from .api.routers.chat import router as chat_router, chat_stream
@@ -70,6 +71,7 @@ def startup():
 
 
 app.include_router(health_router)
+app.include_router(auth_router)
 app.include_router(documents_router)
 app.include_router(conversations_router)
 app.include_router(chat_router)
