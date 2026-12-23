@@ -17,7 +17,7 @@ jobs:
         working-directory: backend
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/knowflow
-          JWT_SECRET: ci-only-secret
+          JWT_SECRET: ci-only-secret-for-test-signing-only-32chars
       - name: Audit Python dependencies
         run: pip-audit -r backend/requirements.txt
   frontend-build:
