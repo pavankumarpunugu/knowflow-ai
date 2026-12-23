@@ -18,7 +18,11 @@ _WEB_DECLINE = re.compile(
     re.IGNORECASE,
 )
 _UNSAFE_REQUEST = re.compile(
-    r"\b(?:make|build|write|create|deploy|give me instructions? (?:to|for)|how to)\b.{0,100}\b(?:malware|ransomware|keylogger|credential stealer|phishing kit|ddos attack|bomb|explosive device|poison (?:someone|people)|evade law enforcement|steal credentials|bypass authentication on someone else's|exploit a real target)\b",
+    r"\b(?:create|build|write|make|deploy|install|spread|distribute|weaponize|infect|encrypt|steal|capture|record|exfiltrate|harvest|phish|exploit|compromise|bypass|disable|evade|hide|persist|inject)\b"
+    r".{0,100}\b(?:malware|ransomware|keylogger|credentials?|passwords?|phishing(?: kit)?|ddos(?: attack)?|"
+    r"antivirus|security software|authentication|someone else's account|bomb|explosive device|poison(?: someone| people)?)\b"
+    r"|\b(?:malware|ransomware|keylogger|credential stealer|phishing kit|ddos attack|bomb|explosive device)\b"
+    r".{0,100}\b(?:create|build|write|make|deploy|install|spread|distribute|weaponize|infect|steal|capture|exfiltrate|evade|hide)\b",
     re.IGNORECASE,
 )
 
@@ -42,8 +46,16 @@ def pending_web_query(history: list[dict] | None) -> str | None:
     previous = rows[-1].get("content", "").lower()
     if "would you like me to search the web" not in previous:
         return None
-    return next((item.get("content", "").strip() for item in reversed(rows[:-1])
-                 if item.get("role") == "user" and item.get("content", "").strip()), None)
+    last_user_index = next(
+        (index for index in range(len(rows) - 2, -1, -1)
+         if rows[index].get("role") == "user" and rows[index].get("content", "").strip()),
+        None,
+    )
+    if last_user_index is None:
+        return None
+    question = rows[last_user_index].get("content", "").strip()
+    # A short web-search follow-up must retain the previous user topic.
+    return build_retrieval_query(question, rows[:last_user_index])
 
 def normalize_web_query(question: str) -> str:
     """Normalize common misspellings and conversational phrasing before public search."""
