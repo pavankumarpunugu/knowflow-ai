@@ -17,6 +17,8 @@ services:
   api:
     build: .
     env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/knowflow
     ports:
       - "8000:8000"
     depends_on:
