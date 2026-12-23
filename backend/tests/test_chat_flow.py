@@ -6,6 +6,7 @@ import pytest
 from fastapi import HTTPException
 
 from app import main
+from app.api.routers import chat as chat_router, documents as documents_router
 from app.schemas import AskRequest
 
 
@@ -61,12 +62,12 @@ class FakeChatDatabase:
 
 def test_upload_document_is_sync_and_reads_underlying_upload_file(monkeypatch):
     assert not inspect.iscoroutinefunction(main.upload_document)
-    monkeypatch.setattr(main, "extract_text", lambda filename, data: [(1, "uploaded content")])
-    monkeypatch.setattr(main, "chunk_pages", lambda pages, size, overlap: [(1, "uploaded content")])
+    monkeypatch.setattr(documents_router, "extract_text", lambda filename, data: [(1, "uploaded content")])
+    monkeypatch.setattr(documents_router, "chunk_pages", lambda pages, size, overlap: [(1, "uploaded content")])
     monkeypatch.setattr(
-        main,
+        documents_router,
         "embed_texts",
-        lambda texts: [[0.0] * main.settings.embedding_dimensions for _ in texts],
+        lambda texts: [[0.0] * documents_router.settings.embedding_dimensions for _ in texts],
     )
     upload = SimpleNamespace(
         filename="notes.txt",
@@ -96,7 +97,7 @@ def test_failed_web_search_preserves_original_permission_offer(monkeypatch):
     def fail_search(query):
         raise RuntimeError("temporary search provider failure")
 
-    monkeypatch.setattr(main, "search_web", fail_search)
+    monkeypatch.setattr(chat_router, "search_web", fail_search)
     payload = AskRequest(question="Yes", conversation_id=11, web_search_consent=True)
 
     with pytest.raises(HTTPException) as error:

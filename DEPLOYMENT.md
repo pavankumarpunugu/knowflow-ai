@@ -13,7 +13,7 @@ Set the following environment variables in the deployment dashboard. The applica
 - `EMBEDDING_MODEL`: defaults to `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions).
 - `CORS_ORIGINS`: exact frontend origin(s), comma-separated.
 
-FastEmbed downloads the embedding model the first time it is used and runs inference on the service CPU. Confirm the selected hosting plan has sufficient memory and disk for the Python dependencies and model cache.
+The Docker build pre-downloads the default FastEmbed model into `/opt/fastembed-cache`; the cache is owned by the non-root runtime user. Inference still runs on the service CPU and consumes memory. If `EMBEDDING_MODEL` is changed from the default, rebuild the image with the matching model or ensure the runtime cache is writable and network access is available.
 
 ## Render deployment
 
@@ -41,5 +41,6 @@ Open `http://localhost:8000`. Local setup is optional; a deployed instance is ac
 - Use a clean database or explicitly re-embed all existing chunks when changing embedding models or dimensions. The current schema expects 384-dimensional vectors.
 - Configure upload size limits, retention, and deletion policies.
 - Consider encrypted object storage for retaining original files; this version stores extracted text and embeddings only.
-- Add request rate limits, audit events, structured logs, monitoring, and a formal evaluation dataset before production use.
+- The current login, registration, and chat rate limits use an in-memory sliding window per running process. This is suitable for the current single-instance demo but resets on restart and is not shared across multiple instances; use a shared limiter (for example, Redis) before horizontal scaling.
+- Add audit events, structured logs, monitoring, and a formal evaluation dataset before production use.
 - Rotate JWT secrets deliberately; rotation invalidates existing sessions.

@@ -9,6 +9,12 @@ logger = logging.getLogger(__name__)
 def retrieve(db: Session, owner_id: int, question: str, limit: int = 8):
     vector = embed_texts([question])[0]
     vector_literal = "[" + ",".join(str(value) for value in vector) + "]"
+    # pgvector applies WHERE filters after approximate HNSW traversal. With
+    # per-user filtering, the default scan can stop before enough of this
+    # user's rows are found. Neon runs pgvector 0.8+, so iterative scans make
+    # the ANN search continue until it finds enough qualifying candidates.
+    db.execute(text("SET LOCAL hnsw.iterative_scan = strict_order"))
+    db.execute(text("SET LOCAL hnsw.ef_search = 100"))
     sql = text("""
       WITH semantic_candidates AS (
         SELECT c.id

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -11,6 +12,7 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_chat_model: str = "openai/gpt-oss-20b"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_cache_dir: str = str(Path.home() / ".cache" / "fastembed")
     embedding_dimensions: int = 384
     chunk_size: int = 900
     chunk_overlap: int = 150
