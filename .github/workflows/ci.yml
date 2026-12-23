@@ -34,5 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate local Compose configuration
+        run: cp .env.example .env && docker compose config --quiet
       - name: Build production Docker image
         run: docker build --tag knowflow-ai:ci .
