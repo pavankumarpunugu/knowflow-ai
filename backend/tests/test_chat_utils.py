@@ -125,3 +125,22 @@ def test_web_search_followup_includes_previous_topic():
         {"role": "assistant", "content": "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"},
     ]
     assert pending_web_query(history) == "Explain Python decorators\ntell me more"
+
+
+def test_failed_web_search_keeps_original_offer_retryable():
+    history = [
+        {"role": "user", "content": "Explain Python decorators"},
+        {"role": "assistant", "content": "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"},
+        {"role": "assistant", "content": "The assistant could not complete this answer. Please retry."},
+    ]
+    assert pending_web_query(history) == "Explain Python decorators"
+
+
+def test_new_user_question_supersedes_an_old_web_search_offer():
+    history = [
+        {"role": "user", "content": "Explain Python decorators"},
+        {"role": "assistant", "content": "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"},
+        {"role": "assistant", "content": "The assistant could not complete this answer. Please retry."},
+        {"role": "user", "content": "Explain database indexing"},
+    ]
+    assert pending_web_query(history) is None
