@@ -66,3 +66,10 @@ def test_login_endpoint_enforces_per_email_limit_before_database_lookup(monkeypa
         raise AssertionError("Expected per-email rate limit to reject this login")
 
     assert calls == [("login:email:user@example.com", 5, 900)]
+
+
+
+def test_untrusted_or_malformed_cloudflare_marker_cannot_authorize_visitor_header():
+    from app.rate_limit import resolve_client_ip
+
+    assert resolve_client_ip("10.0.0.4", "203.0.113.25", "caller-supplied") == "10.0.0.4"
