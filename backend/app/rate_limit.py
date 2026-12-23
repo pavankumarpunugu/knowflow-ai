@@ -7,9 +7,9 @@ from threading import Lock
 from time import monotonic
 
 
-# Render's public ingress is proxied by Cloudflare. Only consume its visitor-IP
-# header when the accompanying edge-generated Ray ID is present and well-formed.
-# Never use X-Forwarded-For: clients can supply or prepend arbitrary values.
+# Render public ingress is proxied by Cloudflare. Trust the visitor address
+# header only when the Cloudflare edge marker is present and well-formed.
+# Never consume X-Forwarded-For: callers can supply or prepend arbitrary values.
 _CLOUDFLARE_RAY = re.compile(r"^[0-9a-fA-F]{16}-[A-Za-z0-9]+$")
 
 
@@ -38,11 +38,28 @@ def login_email_rate_limit_key(email: str) -> str:
 
 
 class InMemoryRateLimiter:
-    """Thread-safe per-process sliding-window limiter for a single Render instance."""
+    """Thread-safe, bounded, per-process sliding-window limiter."""
 
-    def __init__(self):
+    def __init__(self, max_keys: int = 20_000):
         self._events: dict[str, deque[float]] = {}
         self._lock = Lock()
+        self._max_keys = max_keys
+
+    def _prune_locked(self, current: float) -> None:
+        stale_cutoff = current - 3600
+        stale = [
+            name for name, values in self._events.items()
+            if not values or values[-1] <= stale_cutoff
+        ]
+        for name in stale:
+            self._events.pop(name, None)
+        # Hard bound protects the process from unbounded unique-key creation.
+        while len(self._events) > self._max_keys:
+            oldest = min(
+                self._events,
+                key=lambda name: self._events[name][-1] if self._events[name] else float("-inf"),
+            )
+            self._events.pop(oldest, None)
 
     def _retry_after_locked(self, key: str, limit: int, window_seconds: int, current: float) -> int | None:
         cutoff = current - window_seconds
@@ -67,14 +84,8 @@ class InMemoryRateLimiter:
             if retry is not None:
                 return retry
             self._events[key].append(current)
-            if len(self._events) > 10_000:
-                stale_cutoff = current - 3600
-                stale = [
-                    name for name, values in self._events.items()
-                    if not values or values[-1] <= stale_cutoff
-                ]
-                for name in stale:
-                    self._events.pop(name, None)
+            if len(self._events) > self._max_keys or len(self._events) > 10_000:
+                self._prune_locked(current)
         return None
 
 
