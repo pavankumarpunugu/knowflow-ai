@@ -48,6 +48,7 @@ function consumeSseEvent(
   onToken: (value: string) => void,
   onSources: (value: Source[]) => void,
   onConversation: (id: number) => void,
+  onFinal: (answer: string) => void,
 ) {
   const lines = event.split(/\r?\n/)
   const name = lines.find(line => line.startsWith('event:'))?.slice(6).trim()
@@ -56,6 +57,7 @@ function consumeSseEvent(
   const parsed = JSON.parse(data)
   if (name === 'sources') onSources(parsed)
   else if (name === 'conversation') onConversation(parsed.conversation_id)
+  else if (name === 'final') onFinal(parsed.answer)
   else if (name === 'error') throw new Error(errorMessage(parsed, 'The assistant could not complete this answer.'))
   else if (parsed.token) onToken(parsed.token)
 }
@@ -83,6 +85,7 @@ export const api = {
     onSources: (value: Source[]) => void,
     onConversation: (id: number) => void,
     choice?: 'yes' | 'no',
+    onFinal: (answer: string) => void = () => {},
   ) => {
     const response = await fetch(API + '/api/chat/stream', {
       method: 'POST',
@@ -103,7 +106,7 @@ export const api = {
 
     const decoder = new TextDecoder()
     let buffer = ''
-    const consume = (event: string) => consumeSseEvent(event, onToken, onSources, onConversation)
+    const consume = (event: string) => consumeSseEvent(event, onToken, onSources, onConversation, onFinal)
 
     while (true) {
       const { done, value } = await reader.read()
