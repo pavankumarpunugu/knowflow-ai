@@ -90,3 +90,23 @@ def test_runtime_limits_are_validated():
         Settings(chunk_size=100, chunk_overlap=100)
     with pytest.raises(ValueError):
         Settings(max_upload_mb=0)
+
+
+def test_production_rejects_wildcard_or_non_https_cors_origins():
+    with pytest.raises(ValueError, match="HTTPS"):
+        Settings(
+            app_env="production",
+            jwt_secret="a-generated-secret-with-more-than-32-characters",
+            cors_origins="*",
+        )
+    with pytest.raises(ValueError, match="HTTPS"):
+        Settings(
+            app_env="production",
+            jwt_secret="a-generated-secret-with-more-than-32-characters",
+            cors_origins="http://example.com",
+        )
+
+
+def test_production_rejects_low_diversity_jwt_secret():
+    with pytest.raises(ValueError, match="high-entropy"):
+        Settings(app_env="production", jwt_secret="a" * 48)
