@@ -3,7 +3,8 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+
 from .config import settings
 from .database import initialize_database
 from .rate_limit import rate_limiter, resolve_client_ip
@@ -19,57 +20,98 @@ app = FastAPI(
     title="KnowFlow AI API",
     version="0.1.0",
     description="Source-grounded enterprise RAG assistant",
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
 )
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    max_age=600,
 )
 
-_RATE_LIMITS = {
-    "/api/auth/login": (10, 60),
-    "/api/auth/register": (5, 3600),
-    "/api/chat/stream": (30, 60),
+# Endpoint-specific limits are layered on top of a general API budget.
+_ROUTE_LIMITS = {
+    ("POST", "/api/auth/login"): (10, 60),
+    ("POST", "/api/auth/register"): (5, 3600),
+    ("POST", "/api/documents"): (20, 3600),
+    ("POST", "/api/chat/stream"): (30, 60),
 }
 
 
-@app.middleware("http")
-async def add_security_and_rate_limit_headers(request: Request, call_next):
-    limit = _RATE_LIMITS.get(request.url.path) if request.method == "POST" else None
-    if limit:
-        count, window = limit
-        remote = resolve_client_ip(
-            request.client.host if request.client else None,
-            request.headers.get("cf-connecting-ip"),
-            request.headers.get("cf-ray"),
-        )
-        # Apply the per-IP bucket to every protected endpoint. Chat also keeps
-        # its per-token bucket so one account cannot evade limits by changing IPs.
-        identities = [f"ip:{remote}"]
-        if request.url.path == "/api/chat/stream":
-            authorization = request.headers.get("authorization", "")
-            bearer_token = authorization.removeprefix("Bearer ").strip()
-            if bearer_token:
-                identities.append(f"token:{hashlib.sha256(bearer_token.encode()).hexdigest()[:20]}")
-        for identity in identities:
-            retry_after = rate_limiter.check(f"{request.url.path}:{identity}", count, window)
-            if retry_after is not None:
-                return JSONResponse(
-                    status_code=429,
-                    content={"detail": "Too many requests. Please wait before trying again."},
-                    headers={"Retry-After": str(retry_after)},
-                )
-
-    response = await call_next(request)
+def apply_security_headers(response: Response, *, api_request: bool, production: bool) -> Response:
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if settings.app_env.strip().lower() == "production":
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    response.headers.setdefault("X-DNS-Prefetch-Control", "off")
+    response.headers.setdefault("Content-Security-Policy", (
+        "default-src 'self'; "
+        "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
+        "form-action 'self'; script-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: https:; font-src 'self' data:; "
+        "connect-src 'self'; upgrade-insecure-requests"
+    ))
+    if api_request:
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault("Pragma", "no-cache")
+    if production:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
+
+
+@app.middleware("http")
+async def add_security_and_rate_limit_headers(request: Request, call_next):
+    path = request.url.path
+    api_request = path.startswith("/api/")
+    if api_request and path != "/api/health" and request.method != "OPTIONS":
+        peer_ip = request.client.host if request.client else None
+        remote = resolve_client_ip(
+            peer_ip,
+            request.headers.get("cf-connecting-ip"),
+            request.headers.get("cf-ray"),
+        )
+        request.state.client_ip = remote
+        # A shared API bucket protects read/write endpoints not covered by
+        # narrower route-specific limits (including conversation operations).
+        retry_after = rate_limiter.check(f"api:{remote}", limit=120, window_seconds=60)
+        route_limit = _ROUTE_LIMITS.get((request.method, path))
+        if retry_after is None and route_limit:
+            count, window = route_limit
+            retry_after = rate_limiter.check(f"route:{request.method}:{path}:{remote}", count, window)
+        if retry_after is not None:
+            response = JSONResponse(
+                status_code=429,
+                content={"detail": "Too many requests. Please wait before trying again."},
+                headers={"Retry-After": str(retry_after)},
+            )
+            return apply_security_headers(response, api_request=True, production=settings.is_production)
+
+        if request.method == "POST" and path in {"/api/chat/stream", "/api/documents"}:
+            authorization = request.headers.get("authorization", "")
+            token = authorization.removeprefix("Bearer ").strip()
+            if token:
+                token_key = hashlib.sha256(token.encode()).hexdigest()[:20]
+                if path == "/api/chat/stream":
+                    retry_after = rate_limiter.check(f"chat-token:{token_key}", 30, 60)
+                else:
+                    retry_after = rate_limiter.check(f"upload-token:{token_key}", 20, 3600)
+                if retry_after is not None:
+                    response = JSONResponse(
+                        status_code=429,
+                        content={"detail": "Too many requests. Please wait before trying again."},
+                        headers={"Retry-After": str(retry_after)},
+                    )
+                    return apply_security_headers(response, api_request=True, production=settings.is_production)
+
+    response = await call_next(request)
+    return apply_security_headers(response, api_request=api_request, production=settings.is_production)
 
 
 @app.on_event("startup")

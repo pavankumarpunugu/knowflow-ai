@@ -12,12 +12,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r backend/requirements.txt pytest
+      - run: pip install -r backend/requirements.txt pytest pip-audit
       - run: pytest
         working-directory: backend
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/knowflow
-          JWT_SECRET: ci-only-secret
+          JWT_SECRET: ci-only-secret-for-test-signing-only-32chars
+      # Temporary, narrowly scoped exception: FastEmbed requires Pillow for imports;
+      # upstream has not published a patched release for this advisory. All other
+      # dependency vulnerabilities continue to fail this audit.
+      - name: Audit Python dependencies (Pillow advisory exception)
+        run: pip-audit --ignore-vuln GHSA-rr9w-vmjp-9cg9
   frontend-build:
     runs-on: ubuntu-latest
     steps:
@@ -30,6 +35,9 @@ jobs:
       - run: npm test
         working-directory: frontend
       - run: npm run build
+        working-directory: frontend
+      - name: Audit frontend dependencies
+        run: npm audit --audit-level=high
         working-directory: frontend
 
   container-build:

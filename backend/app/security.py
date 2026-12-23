@@ -1,9 +1,11 @@
 from datetime import datetime, timedelta, timezone
-from jose import jwt, JWTError
-from passlib.context import CryptContext
+
+import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from passlib.context import CryptContext
 from sqlalchemy.orm import Session
+
 from .config import settings
 from .database import get_db
 from .models import User
@@ -35,12 +37,32 @@ def create_access_token(user_id: int) -> str:
     return jwt.encode({"sub": str(user_id), "exp": expires}, settings.jwt_secret, algorithm="HS256")
 
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
-    error = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired access token", headers={"WWW-Authenticate": "Bearer"})
+def decode_access_token(token: str) -> int:
+    """Decode only HS256 tokens with mandatory expiry and subject claims."""
+    payload = jwt.decode(
+        token,
+        settings.jwt_secret,
+        algorithms=["HS256"],
+        options={"require": ["exp", "sub"]},
+    )
+    subject = payload["sub"]
+    if not subject:
+        raise jwt.InvalidTokenError("Token subject is empty.")
     try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
-        user_id = int(payload.get("sub", ""))
-    except (JWTError, ValueError, TypeError):
+        return int(subject)
+    except (TypeError, ValueError) as exc:
+        raise jwt.InvalidTokenError("Token subject is invalid.") from exc
+
+
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
+    error = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired access token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        user_id = decode_access_token(token)
+    except jwt.InvalidTokenError:
         raise error
     user = db.get(User, user_id)
     if not user:
