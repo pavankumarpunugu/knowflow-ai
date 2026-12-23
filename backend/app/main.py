@@ -414,6 +414,7 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             source_json = json.dumps(cited_sources)
             db.add(ChatMessage(conversation_id=conversation_id, role="assistant", content=answer_text, sources_json=source_json))
             db.commit()
+            yield "event: final\ndata: " + json.dumps({"answer": answer_text}) + "\n\n"
             yield "event: sources\ndata: " + source_json + "\n\n"
             yield "event: done\ndata: {}\n\n"
         except RateLimitError:
