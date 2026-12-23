@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, fix/phase-1-bugs]
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
