@@ -1,4 +1,13 @@
-from app.rate_limit import InMemoryRateLimiter
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+
+from app.rate_limit import (
+    InMemoryRateLimiter,
+    resolve_client_ip,
+    login_email_rate_limit_key,
+)
 
 
 def test_sliding_window_allows_requests_up_to_limit_then_blocks():
@@ -15,3 +24,65 @@ def test_sliding_window_expires_old_requests_and_isolates_keys():
     assert limiter.check("user-a", 1, 60, now=101) == 59
     assert limiter.check("user-b", 1, 60, now=101) is None
     assert limiter.check("user-a", 1, 60, now=160) is None
+
+
+def test_retry_after_checks_without_counting_an_attempt():
+    limiter = InMemoryRateLimiter()
+    assert limiter.retry_after("email", 2, 60, now=100) is None
+    assert limiter.check("email", 2, 60, now=100) is None
+    assert limiter.check("email", 2, 60, now=101) is None
+    assert limiter.retry_after("email", 2, 60, now=102) == 58
+
+
+def test_resolves_cloudflare_visitor_ip_only_with_valid_ray_marker():
+    assert resolve_client_ip(
+        "10.0.0.2",
+        "203.0.113.9",
+        "0123456789abcdef-SIN",
+    ) == "203.0.113.9"
+
+
+@pytest.mark.parametrize(
+    "visitor_ip,ray",
+    [
+        ("203.0.113.9", None),
+        ("not-an-ip", "0123456789abcdef-SIN"),
+        ("203.0.113.9", "forged"),
+    ],
+)
+def test_untrusted_or_malformed_proxy_headers_fall_back_to_socket_peer(visitor_ip, ray):
+    assert resolve_client_ip("10.0.0.2", visitor_ip, ray) == "10.0.0.2"
+
+
+def test_invalid_peer_falls_back_to_unknown():
+    assert resolve_client_ip("not-an-ip", None, None) == "unknown"
+
+
+def test_email_rate_limit_key_normalizes_case_and_does_not_store_email():
+    first = login_email_rate_limit_key(" User@Example.com ")
+    second = login_email_rate_limit_key("user@example.com")
+    assert first == second
+    assert "user@example.com" not in first
+
+
+def test_login_endpoint_limits_failed_attempts_per_email(monkeypatch):
+    from app.api.routers import auth
+
+    limiter = InMemoryRateLimiter()
+    monkeypatch.setattr(auth, "rate_limiter", limiter)
+    monkeypatch.setattr(auth, "verify_password", lambda password, encoded: False)
+
+    class FakeDb:
+        def scalar(self, statement):
+            return SimpleNamespace(password_hash="not-used")
+
+    payload = auth.LoginRequest(email="victim@example.com", password="wrong-password")
+    for _ in range(5):
+        with pytest.raises(HTTPException) as exc:
+            auth.login(payload, FakeDb())
+        assert exc.value.status_code == 401
+
+    with pytest.raises(HTTPException) as exc:
+        auth.login(payload, FakeDb())
+    assert exc.value.status_code == 429
+    assert int(exc.value.headers["Retry-After"]) > 0
