@@ -109,3 +109,63 @@ def test_successful_login_resets_failed_email_counter(monkeypatch):
     result = auth.login(payload, FakeDb())
     assert result.access_token
     assert limiter.retry_after(key, 5, 900) is None
+
+
+def test_failed_login_key_is_scoped_to_email_and_ip_and_hides_email():
+    from app.rate_limit import login_failed_ip_rate_limit_key
+
+    first = login_failed_ip_rate_limit_key("User@example.com", "203.0.113.1")
+    assert first == login_failed_ip_rate_limit_key(" user@EXAMPLE.com ", "203.0.113.1")
+    assert first != login_failed_ip_rate_limit_key("user@example.com", "203.0.113.2")
+    assert "user@example.com" not in first
+
+
+def test_login_uses_pair_limit_and_higher_email_only_backstop(monkeypatch):
+    from types import SimpleNamespace
+    from app.api.routers import auth
+    from app.schemas import LoginRequest
+
+    limiter = InMemoryRateLimiter()
+    monkeypatch.setattr(auth, "rate_limiter", limiter)
+    monkeypatch.setattr(auth, "verify_password", lambda password, encoded: False)
+    request = SimpleNamespace(state=SimpleNamespace(client_ip="203.0.113.5"))
+
+    class FakeDb:
+        def scalar(self, statement):
+            return SimpleNamespace(password_hash="unused")
+
+    payload = LoginRequest(email="victim@example.com", password="wrong-password")
+    for _ in range(5):
+        with pytest.raises(HTTPException) as exc:
+            auth.login(payload, request, FakeDb())
+        assert exc.value.status_code == 401
+
+    with pytest.raises(HTTPException) as exc:
+        auth.login(payload, request, FakeDb())
+    assert exc.value.status_code == 429
+
+    other_ip = SimpleNamespace(state=SimpleNamespace(client_ip="203.0.113.6"))
+    with pytest.raises(HTTPException) as exc:
+        auth.login(payload, other_ip, FakeDb())
+    assert exc.value.status_code == 401
+
+
+def test_login_email_only_backstop_is_higher_than_single_ip_limit(monkeypatch):
+    from types import SimpleNamespace
+    from app.api.routers import auth
+    from app.schemas import LoginRequest
+
+    limiter = InMemoryRateLimiter()
+    monkeypatch.setattr(auth, "rate_limiter", limiter)
+    monkeypatch.setattr(auth, "verify_password", lambda password, encoded: False)
+    payload = LoginRequest(email="victim@example.com", password="wrong-password")
+
+    class FakeDb:
+        def scalar(self, statement):
+            return SimpleNamespace(password_hash="unused")
+
+    for index in range(10):
+        request = SimpleNamespace(state=SimpleNamespace(client_ip=f"203.0.113.{index + 1}"))
+        with pytest.raises(HTTPException) as exc:
+            auth.login(payload, request, FakeDb())
+        assert exc.value.status_code == 401
