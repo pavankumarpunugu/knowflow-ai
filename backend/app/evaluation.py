@@ -33,3 +33,14 @@ def evidence_support_rate(claim_labels: Iterable[bool]) -> float:
     if not labels:
         return 0.0
     return sum(bool(value) for value in labels) / len(labels)
+
+
+def resolve_cited_sources(answer: str, sources: Iterable[dict]) -> tuple[list[dict], set[str]]:
+    """Return only cited known sources and identify labels the model invented."""
+    available = list(sources)
+    cited = set(_CITATION.findall(answer))
+    valid_labels = {str(source.get("label", "")) for source in available}
+    invalid = cited - valid_labels
+    if not cited:
+        return available, invalid
+    return [source for source in available if source.get("label") in cited], invalid
