@@ -23,3 +23,21 @@ def test_conversation_titles_are_trimmed_and_blank_rename_is_rejected():
     assert ConversationRename(title="  Research  ").title == "Research"
     with pytest.raises(ValidationError, match="cannot be blank"):
         ConversationRename(title="   ")
+
+
+def test_registration_requires_twelve_character_password_and_normalizes_email():
+    from app.schemas import RegisterRequest
+
+    with pytest.raises(ValidationError):
+        RegisterRequest(email="person@example.com", password="short-pass")
+    request = RegisterRequest(email=" Person@Example.com ", password="long-enough-password")
+    assert str(request.email) == "person@example.com"
+
+
+def test_registration_rejects_whitespace_only_and_control_character_passwords():
+    from app.schemas import RegisterRequest
+
+    with pytest.raises(ValidationError):
+        RegisterRequest(email="person@example.com", password="            ")
+    with pytest.raises(ValidationError):
+        RegisterRequest(email="person@example.com", password="safe-password\nunsafe")
