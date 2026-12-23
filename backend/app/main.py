@@ -9,10 +9,11 @@ from .config import settings
 from .database import initialize_database
 from .rate_limit import rate_limiter, resolve_client_ip
 from .api.routers.health import router as health_router, health
-from .api.routers.auth import router as auth_router
-from .api.routers.documents import router as documents_router
-from .api.routers.conversations import router as conversations_router
-from .api.routers.chat import router as chat_router
+from .api.routers.auth import router as auth_router, register, login, me
+from .api.routers.documents import router as documents_router, list_documents, upload_document, delete_document
+from .api.routers.conversations import router as conversations_router, list_conversations, create_conversation, get_conversation, rename_conversation, delete_conversation
+from .api.routers.chat import router as chat_router, chat_stream
+from .services.web_search import search_web, _wikipedia_fallback
 
 
 app = FastAPI(
