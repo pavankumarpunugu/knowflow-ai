@@ -74,3 +74,22 @@ def test_long_paragraph_with_high_overlap_always_makes_progress():
     assert len(chunks) > 1
     assert all(len(content) <= 100 for _, content in chunks)
     assert all(content for _, content in chunks)
+
+
+def test_chunk_overlap_starts_and_ends_on_word_boundaries():
+    words = [f"token{i}" for i in range(80)]
+    chunks = [content.split() for _, content in chunk_pages([(1, " ".join(words))], 100, 20)]
+    assert len(chunks) > 2
+    assert all(len(" ".join(chunk)) <= 100 for chunk in chunks)
+    for previous, current in zip(chunks, chunks[1:]):
+        assert set(previous).intersection(current)
+        assert all(word.startswith("token") and word[5:].isdigit() for word in current)
+
+
+def test_paragraph_boundary_chunks_include_word_safe_overlap_when_it_fits():
+    first = "alpha beta gamma delta epsilon zeta eta theta iota kappa"
+    second = "lambda mu nu xi omicron pi rho sigma tau upsilon"
+    chunks = chunk_pages([(1, first + "\\n\\n" + second)], size=100, overlap=20)
+    assert len(chunks) == 2
+    assert "theta iota kappa" in chunks[1][1]
+    assert chunks[1][1].endswith(second)
