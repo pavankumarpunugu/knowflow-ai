@@ -1,4 +1,6 @@
-import { shouldExpireSession } from './session'\n\nconst API = import.meta.env.VITE_API_URL ?? ''
+import { shouldExpireSession } from './session'
+
+const API = import.meta.env.VITE_API_URL ?? ''
 
 export const token = {
   get: () => localStorage.getItem('knowflow_token'),
