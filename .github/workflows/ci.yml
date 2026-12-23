@@ -12,12 +12,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r backend/requirements.txt pytest
+      - run: pip install -r backend/requirements.txt pytest pip-audit
       - run: pytest
         working-directory: backend
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/knowflow
           JWT_SECRET: ci-only-secret
+      - name: Audit Python dependencies
+        run: pip-audit -r backend/requirements.txt
   frontend-build:
     runs-on: ubuntu-latest
     steps:
