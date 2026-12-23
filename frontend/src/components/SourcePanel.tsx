@@ -34,7 +34,7 @@ export function SourcePanel({ messageId, sources, getSourceId }: { messageId: nu
     </button>
     {expanded && <div className="sources-list">{sources.map(source => {
       const id = getSourceId(messageId, source.label)
-      return <span id={id} key={id} tabIndex={-1}><b>{source.label}</b><a href={source.kind === 'web' ? source.url : '#' + id} target={source.kind === 'web' ? '_blank' : undefined} rel={source.kind === 'web' ? 'noopener noreferrer' : undefined}>{source.document}<small>{source.kind === 'web' ? 'Web source' : source.page ? 'p. ' + source.page : 'document'}</small></a>{source.snippet ? <small className="source-excerpt">{source.snippet}</small> : null}</span>
+      return <span id={id} key={id} tabIndex={-1}><b>{source.label}</b><a href={source.kind === 'web' ? source.url : '#' + id} target={source.kind === 'web' ? '_blank' : undefined} rel={source.kind === 'web' ? 'noopener noreferrer' : undefined}>{source.document}<small>{source.kind === 'web' ? (source.domain || 'Web source') + (source.published_at ? ' · ' + source.published_at : '') : source.page ? 'p. ' + source.page : 'document'}</small></a>{source.snippet ? <small className="source-excerpt">{source.snippet}</small> : null}</span>
     })}</div>}
   </section>
 }

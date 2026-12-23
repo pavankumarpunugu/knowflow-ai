@@ -48,7 +48,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export type Doc = { id: number; filename: string; status: string; chunk_count: number; created_at: string }
-export type Source = { label: string; document: string; page: number | null; document_id?: number; kind: 'document' | 'web'; url?: string; title?: string; snippet?: string }
+export type Source = { label: string; document: string; page: number | null; document_id?: number; kind: 'document' | 'web'; url?: string; title?: string; domain?: string; published_at?: string | null; snippet?: string }
 export type Conversation = { id: number; title: string; created_at: string; updated_at: string }
 export type ChatMessage = { id: number; role: 'user' | 'assistant'; content: string; sources: Source[]; created_at: string }
 
