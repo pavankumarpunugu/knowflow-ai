@@ -22,7 +22,7 @@ class InMemoryRateLimiter:
                 return max(1, ceil(window_seconds - (current - events[0])))
             events.append(current)
             if len(self._events) > 10_000:
-                stale = [name for name, values in self._events.items() if not values or values[-1] <= cutoff]
+                stale_cutoff = current - 3600\n                stale = [name for name, values in self._events.items() if not values or values[-1] <= stale_cutoff]
                 for name in stale:
                     self._events.pop(name, None)
         return None
