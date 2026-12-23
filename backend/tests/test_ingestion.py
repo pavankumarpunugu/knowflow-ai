@@ -53,3 +53,24 @@ def test_docx_tables_are_extracted():
     document.save(stream)
     extracted = extract_text("table.docx", stream.getvalue())
     assert "Revenue | $500" in extracted[0][1]
+
+
+
+def test_chunk_pages_normalizes_real_newlines_and_preserves_paragraph_separators():
+    chunks = chunk_pages([(1, "First paragraph.\\r\\n\\r\\nSecond paragraph.")], 200, 20)
+    assert len(chunks) == 1
+    assert chunks[0][1] == "First paragraph.\\nSecond paragraph."
+
+
+def test_chunk_pages_splits_paragraphs_without_joining_them_as_literal_escape_text():
+    chunks = chunk_pages([(1, "A" * 65 + "\\n\\n" + "B" * 65)], 100, 10)
+    assert len(chunks) == 2
+    assert chunks[0][1] == "A" * 65
+    assert chunks[1][1] == "B" * 65
+
+
+def test_long_paragraph_with_high_overlap_always_makes_progress():
+    chunks = chunk_pages([(1, "word " * 500)], size=100, overlap=99)
+    assert len(chunks) > 1
+    assert all(len(content) <= 100 for _, content in chunks)
+    assert all(content for _, content in chunks)
