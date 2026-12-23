@@ -9,12 +9,18 @@ services:
       - "5432:5432"
     volumes:
       - knowflow_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d knowflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
   api:
     build: .
     env_file: .env
     ports:
       - "8000:8000"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 volumes:
   knowflow_data:
