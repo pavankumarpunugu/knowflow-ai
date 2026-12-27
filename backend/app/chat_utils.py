@@ -92,17 +92,17 @@ def normalize_web_query(question: str) -> str:
 
 def explicit_web_query(question: str) -> str | None:
     """Extract a search topic only when the user explicitly asks to use public web resources."""
-    text = re.sub(r"\\s+", " ", question.strip())
+    text = re.sub(r"\s+", " ", question.strip())
     patterns = (
-        r"^(?:please\\s+)?(?:search|look\\s+up|find|research)\\s+(?:the\\s+)?(?:web|internet)\\s+(?:(?:for|about)\\s+)?(.+)$",
-        r"^(?:please\\s+)?(?:use|search)\\s+(?:the\\s+)?web\\s+(?:to\\s+)?(?:find|search|look\\s+up)\\s+(.+)$",
-        r"^(?:please\\s+)?(?:search|look\\s+up|find|research)\\s+(.+?)\\s+(?:online|on\\s+the\\s+web|on\\s+the\\s+internet)$",
+        r"^(?:please\s+)?(?:search|look\s+up|find|research)\s+(?:the\s+)?(?:web|internet)\s+(?:(?:for|about)\s+)?(.+)$",
+        r"^(?:please\s+)?(?:use|search)\s+(?:the\s+)?web\s+(?:to\s+)?(?:find|search|look\s+up)\s+(.+)$",
+        r"^(?:please\s+)?(?:search|look\s+up|find|research)\s+(.+?)\s+(?:online|on\s+the\s+web|on\s+the\s+internet)$",
     )
     for pattern in patterns:
         match = re.match(pattern, text, flags=re.IGNORECASE)
         if match:
             topic = normalize_web_query(match.group(1))
-            topic = re.sub(r"\\s+(?:online|on the web|on the internet)$", "", topic, flags=re.IGNORECASE).strip()
+            topic = re.sub(r"\s+(?:online|on the web|on the internet)$", "", topic, flags=re.IGNORECASE).strip()
             return topic or None
     return None
 
