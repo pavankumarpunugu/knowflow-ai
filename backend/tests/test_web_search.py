@@ -159,3 +159,33 @@ def test_empty_query_or_nonpositive_limit_returns_no_results(monkeypatch):
     monkeypatch.setattr(web_search, "DDGS", fail_if_called)
     assert web_search.search_web(" ", limit=5) == []
     assert web_search.search_web("Python", limit=0) == []
+
+
+
+def test_search_uses_multiple_engines_and_extracts_page_content(monkeypatch):
+    seen = {}
+
+    class FakeDDGS:
+        def __init__(self, timeout): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def text(self, query, **kwargs):
+            seen.update(kwargs)
+            return [{
+                "title": "FastAPI deployment guide",
+                "href": "https://docs.example/fastapi-render",
+                "body": "Official FastAPI deployment guide for Render web services and production hosting.",
+            }]
+        def extract(self, url, fmt="text_markdown"):
+            return {
+                "url": url,
+                "content": "# FastAPI deployment\\n\\nA detailed deployment guide with configuration, start commands, health checks, and production recommendations. " * 5,
+            }
+
+    monkeypatch.setattr(web_search, "DDGS", FakeDDGS)
+    monkeypatch.setattr(web_search, "_wikipedia_fallback", lambda *args, **kwargs: [])
+    results = web_search.search_web("FastAPI deployment Render", limit=3)
+
+    assert seen["backend"] == "bing,brave,google,duckduckgo,yahoo"
+    assert seen["region"] == "in-en"
+    assert results[0]["content"].startswith("# FastAPI deployment")
