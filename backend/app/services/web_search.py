@@ -186,7 +186,7 @@ def _extract_page_text(ddgs, url: str) -> str:
         if (urlparse(final_url).hostname or "").lower() != (urlparse(url).hostname or "").lower():
             return ""
         content = str(payload.get("content") or "")
-        content = re.sub(r"\\n{3,}", "\\n\\n", content).strip()
+        content = re.sub(r"\n{3,}", "\n\n", content).strip()
         return content[:6500] if len(content) >= 240 else ""
     except Exception as exc:
         logger.debug("Could not extract web page %s: %s", url, exc)
