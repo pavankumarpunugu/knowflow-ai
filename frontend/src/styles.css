@@ -779,3 +779,26 @@ body{background:#f8f9fc;color:#171a2b}
 :root[data-theme="dark"] .theme-toggle:hover,:root[data-theme="dark"] .mobile-menu:hover{background:#222c43!important;border-color:#7064bc!important;color:#e2dcff!important}
 :root[data-theme="light"] .answer-loading:before{background:linear-gradient(90deg,#e1e6f0 25%,#f3f5fa 45%,#e1e6f0 65%)!important;background-size:220% 100%!important}
 :root[data-theme="dark"] .answer-loading:before{background:linear-gradient(90deg,#343d56 25%,#4b5570 45%,#343d56 65%)!important;background-size:220% 100%!important}
+
+
+/* Inline conversation actions: no blocking rename/delete modal. */
+.history-item{position:relative;flex-wrap:wrap}
+.history-inline-edit{display:flex;align-items:center;gap:4px;width:100%;padding:3px}
+.history-inline-edit input{min-width:0;flex:1;width:100%;padding:7px 8px;border:1px solid #8275df;border-radius:6px;outline:0;background:#111a2d;color:#eef1fb;font-size:10px}
+.history-inline-edit button,.history-confirm button,.doc-inline-confirm button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;border:1px solid #38445f;border-radius:6px;background:#202b41;color:#d7deeb;font-size:10px}
+.history-inline-edit button[type=submit]{background:#6658c8;border-color:#786be0;color:white}
+.history-inline-edit button:disabled,.history-confirm button:disabled,.doc-inline-confirm button:disabled{opacity:.5;cursor:not-allowed}
+.history-confirm{display:flex;align-items:center;gap:5px;flex-wrap:wrap;width:100%;padding:7px 8px;margin:3px 0;border:1px solid #59424f;border-radius:7px;background:#261c2a;color:#e9dce2;font-size:10px}
+.history-confirm span,.doc-inline-confirm span{flex:1;min-width:100px}
+.history-confirm .danger-action,.doc-inline-confirm .danger-action{background:#8e3e55;border-color:#a44c64;color:#fff}
+.doc-row{position:relative;flex-wrap:wrap}
+.doc-inline-confirm{display:flex;align-items:center;gap:7px;flex-basis:100%;padding:9px 11px;margin:3px 0 0 48px;border:1px solid #59424f;border-radius:8px;background:#261c2a;color:#e9dce2;font-size:10px}
+:root[data-theme="light"] .history-inline-edit input{background:#fff;color:#26324a;border-color:#aaa0f0}
+:root[data-theme="light"] .history-inline-edit button,:root[data-theme="light"] .history-confirm button,:root[data-theme="light"] .doc-inline-confirm button{background:#f0f1f7;border-color:#dce1eb;color:#46516a}
+:root[data-theme="light"] .history-inline-edit button[type=submit]{background:#705ce3;border-color:#705ce3;color:#fff}
+:root[data-theme="light"] .history-confirm,:root[data-theme="light"] .doc-inline-confirm{background:#fff6f7;border-color:#f0cbd2;color:#75384a}
+:root[data-theme="light"] .history-confirm .danger-action,:root[data-theme="light"] .doc-inline-confirm .danger-action{background:#b84c65;border-color:#b84c65;color:#fff}
+:root[data-theme="dark"] .history-confirm,:root[data-theme="dark"] .doc-inline-confirm{background:#261c2a;border-color:#59424f;color:#f0dce3}
+:root[data-theme="dark"] .history-confirm button,:root[data-theme="dark"] .doc-inline-confirm button{background:#202b41;border-color:#46516a;color:#e1e7f2}
+:root[data-theme="dark"] .history-confirm .danger-action,:root[data-theme="dark"] .doc-inline-confirm .danger-action{background:#8e3e55;border-color:#a44c64;color:#fff}
+@media(max-width:560px){.doc-inline-confirm{margin-left:0}.history-confirm{font-size:9px}.history-inline-edit input{font-size:12px}}

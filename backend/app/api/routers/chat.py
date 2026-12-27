@@ -37,9 +37,9 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             select(ChatMessage)
             .where(ChatMessage.conversation_id == conversation.id)
             .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
-            .limit(6)
+            .limit(12)
         ).all()
-        history = [{"role": item.role, "content": item.content[:2500]} for item in reversed(previous_rows)]
+        history = [{"role": item.role, "content": item.content[:4000]} for item in reversed(previous_rows)]
         pending_query = pending_web_query(history)
         consent_reply = bool(pending_query and (payload.web_search_consent or is_web_consent(payload.question)))
         decline_reply = bool(pending_query and (payload.web_search_declined or is_web_decline(payload.question)))
@@ -61,7 +61,29 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
         has_documents = db.scalar(select(Document.id).where(Document.owner_id == user.id).limit(1)) is not None
         retrieval_query = normalize_knowledge_query(build_retrieval_query(payload.question, history))
         # Web search is strictly opt-in and only follows an explicit offer in this conversation.
-        matches = retrieve(db, user.id, retrieval_query) if has_documents and not is_greeting and not unsafe_request and not web_mode and not declined_web else []
+        matches = []
+        if has_documents and not is_greeting and not unsafe_request and not web_mode and not declined_web:
+            try:
+                matches = retrieve(db, user.id, retrieval_query)
+            except Exception:
+                # Retrieval failure should not turn the entire assistant offline.
+                # Roll back the failed DB transaction, restore the conversation,
+                # then answer in general mode without claiming private-file evidence.
+                logger.exception("Knowledge Base retrieval failed for user_id=%s", user.id)
+                db.rollback()
+                if payload.conversation_id is None:
+                    conversation = Conversation(owner_id=user.id, title=payload.question.strip()[:72] or "New chat")
+                    db.add(conversation)
+                    db.flush()
+                else:
+                    conversation = db.scalar(
+                        select(Conversation).where(
+                            Conversation.id == payload.conversation_id,
+                            Conversation.owner_id == user.id,
+                        )
+                    )
+                    if not conversation:
+                        raise HTTPException(404, "Conversation not found.")
         context_parts, sources = [], []
         # Keep every retrieved passage. Merge passages from the same page into one
         # citation instead of discarding all but the first chunk on that page.
@@ -98,19 +120,22 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             fixed_answer = "I can’t help with instructions that facilitate harm, credential theft, malware, or unauthorized access. I can help with safety, prevention, and defensive security."
         elif is_greeting:
             stream = None
-            fixed_answer = "Hello! I can answer questions using your Knowledge Base. What would you like to find?"
+            fixed_answer = "Hello! I'm here to help with questions, ideas, writing, coding, and your private Knowledge Base. What would you like to work on?"
         elif declined_web:
             stream = None
-            fixed_answer = "No problem — I’ll keep this conversation within your Knowledge Base. You can rephrase your question or ask me something else whenever you’re ready."
+            fixed_answer = "No problem — I won't search the public web. I can still help using general knowledge or relevant information in your Knowledge Base."
         elif web_mode and not sources:
             stream = None
             fixed_answer = "I couldn't retrieve a reliable result from the available web sources just now. Please try again in a moment or rephrase your question."
         elif web_mode:
             fixed_answer = None
-            stream = answer_stream(query_for_answer, "\n\n".join(context_parts), history=[], source_mode="web")
+            stream = answer_stream(query_for_answer, "\n\n".join(context_parts), history=history, source_mode="web")
         elif not matches:
-            stream = None
-            fixed_answer = "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"
+            # A missing KB match should not disable the assistant. General questions
+            # use the model directly; the model is instructed not to invent private
+            # document evidence. Explicit web requests still follow the consent flow.
+            fixed_answer = None
+            stream = answer_stream(payload.question, "", history=history, source_mode="general")
         else:
             fixed_answer = None
             stream = answer_stream(payload.question, "\n\n".join(context_parts), history=history, source_mode="documents")
