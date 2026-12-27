@@ -37,9 +37,9 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             select(ChatMessage)
             .where(ChatMessage.conversation_id == conversation.id)
             .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
-            .limit(6)
+            .limit(12)
         ).all()
-        history = [{"role": item.role, "content": item.content[:2500]} for item in reversed(previous_rows)]
+        history = [{"role": item.role, "content": item.content[:4000]} for item in reversed(previous_rows)]
         pending_query = pending_web_query(history)
         consent_reply = bool(pending_query and (payload.web_search_consent or is_web_consent(payload.question)))
         decline_reply = bool(pending_query and (payload.web_search_declined or is_web_decline(payload.question)))
@@ -107,10 +107,13 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             fixed_answer = "I couldn't retrieve a reliable result from the available web sources just now. Please try again in a moment or rephrase your question."
         elif web_mode:
             fixed_answer = None
-            stream = answer_stream(query_for_answer, "\n\n".join(context_parts), history=[], source_mode="web")
+            stream = answer_stream(query_for_answer, "\n\n".join(context_parts), history=history, source_mode="web")
         elif not matches:
-            stream = None
-            fixed_answer = "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"
+            # A missing KB match should not disable the assistant. General questions
+            # use the model directly; the model is instructed not to invent private
+            # document evidence. Explicit web requests still follow the consent flow.
+            fixed_answer = None
+            stream = answer_stream(payload.question, "", history=history, source_mode="general")
         else:
             fixed_answer = None
             stream = answer_stream(payload.question, "\n\n".join(context_parts), history=history, source_mode="documents")
