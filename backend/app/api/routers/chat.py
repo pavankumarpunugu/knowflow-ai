@@ -13,7 +13,7 @@ from ...schemas import AskRequest
 from ...ai import answer_stream
 from ...retrieval import retrieve
 from ...evaluation import resolve_cited_sources
-from ...chat_utils import is_greeting_message, build_retrieval_query, pending_web_query, is_web_consent, is_web_decline, is_unsafe_request, normalize_knowledge_query
+from ...chat_utils import is_greeting_message, build_retrieval_query, pending_web_query, is_web_consent, is_web_decline, is_unsafe_request, normalize_knowledge_query, explicit_web_query
 from ...services.web_search import search_web
 
 logger = logging.getLogger(__name__)
@@ -154,7 +154,7 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
                     answer_text += "\n\nI could not verify the source references returned for this answer. Please retry or inspect the retrieved evidence."
             source_json = json.dumps(cited_sources)
             # Resolve the permission prompt only after retrieval and answer generation both succeed.
-            if web_mode and sources and web_offer_row:
+            if consent_reply and web_mode and sources and web_offer_row:
                 web_offer_row.content = "Web search completed. See the retrieved sources below."
             db.add(ChatMessage(conversation_id=conversation_id, role="assistant", content=answer_text, sources_json=source_json))
             db.commit()
