@@ -171,8 +171,30 @@ def _select_diverse_results(candidates: list[tuple[float, int, dict]], limit: in
     return selected[:limit]
 
 
+def _extract_page_text(ddgs, url: str) -> str:
+    """Extract readable page text through DDGS; keep snippets when extraction is unavailable."""
+    if not _is_safe_source_url(url):
+        return ""
+    try:
+        payload = ddgs.extract(url, fmt="text_markdown")
+        if not isinstance(payload, dict):
+            return ""
+        final_url = str(payload.get("url") or url).strip()
+        # Do not accept cross-host redirects or non-public destinations as evidence.
+        if not _is_safe_source_url(final_url):
+            return ""
+        if (urlparse(final_url).hostname or "").lower() != (urlparse(url).hostname or "").lower():
+            return ""
+        content = str(payload.get("content") or "")
+        content = re.sub(r"\n{3,}", "\n\n", content).strip()
+        return content[:6500] if len(content) >= 240 else ""
+    except Exception as exc:
+        logger.debug("Could not extract web page %s: %s", url, exc)
+        return ""
+
+
 def search_web(query: str, limit: int = 6) -> list[dict]:
-    """Retrieve, score, and diversify web evidence before it reaches the answer model."""
+    """Search several independent engines, rank evidence, then extract the best pages."""
     if limit <= 0 or not query.strip():
         return []
     normalized_query = normalize_web_query(query)
@@ -181,42 +203,52 @@ def search_web(query: str, limit: int = 6) -> list[dict]:
     candidates: list[tuple[float, int, dict]] = []
     seen: set[str] = set()
     freshness = _freshness_window(query)
+    search_args = {"max_results": min(max(limit * 3, 10), 30), "region": "in-en"}
+    if freshness:
+        search_args["timelimit"] = freshness
 
+    rows = []
     try:
-        with DDGS(timeout=8) as ddgs:
-            search_args = {"max_results": min(max(limit * 3, 10), 30)}
-            if freshness:
-                search_args["timelimit"] = freshness
-            rows = ddgs.text(normalized_query, **search_args)
-        for index, row in enumerate(rows or []):
-            url = str(row.get("href") or row.get("url") or "").strip()
-            title = str(row.get("title") or "Web result").strip()
-            snippet = str(row.get("body") or row.get("snippet") or "").strip()
-            if not _is_safe_source_url(url) or len(snippet) < 35:
-                continue
-            canonical = _canonical_url(url)
-            if canonical in seen:
-                continue
-            score, matched = _relevance_score(normalized_query, title, snippet, url)
-            if matched < minimum_matches:
-                continue
-            domain = (urlparse(url).hostname or "").lower().removeprefix("www.")
-            if not domain:
-                continue
-            seen.add(canonical)
-            candidates.append((score, index, {
-                "title": title[:300],
-                "url": url,
-                "snippet": snippet[:1800],
-                "domain": domain,
-                "published_at": str(row.get("date") or row.get("published") or "").strip() or None,
-            }))
+        with DDGS(timeout=10) as ddgs:
+            try:
+                rows = ddgs.text(
+                    normalized_query,
+                    backend="bing,brave,google,duckduckgo,yahoo",
+                    **search_args,
+                )
+            except Exception as exc:
+                logger.warning("Multi-engine web search failed; retrying automatic backend: %s", exc)
+                rows = ddgs.text(normalized_query, backend="auto", **search_args)
+            if not rows:
+                rows = ddgs.text(normalized_query, backend="auto", **search_args)
     except Exception as exc:
-        logger.warning("General web search failed; considering limited fallback evidence: %s", exc)
+        logger.warning("Public web search providers unavailable: %s", exc)
+
+    for index, row in enumerate(rows or []):
+        url = str(row.get("href") or row.get("url") or "").strip()
+        title = str(row.get("title") or "Web result").strip()
+        snippet = str(row.get("body") or row.get("snippet") or "").strip()
+        if not _is_safe_source_url(url) or len(snippet) < 25:
+            continue
+        canonical = _canonical_url(url)
+        if canonical in seen:
+            continue
+        score, matched = _relevance_score(normalized_query, title, snippet, url)
+        if matched < minimum_matches:
+            continue
+        domain = (urlparse(url).hostname or "").lower().removeprefix("www.")
+        if not domain:
+            continue
+        seen.add(canonical)
+        candidates.append((score, index, {
+            "title": title[:300],
+            "url": url,
+            "snippet": snippet[:1800],
+            "domain": domain,
+            "published_at": str(row.get("date") or row.get("published") or "").strip() or None,
+        }))
 
     results = _select_diverse_results(candidates, limit)
-    # Wikipedia is not appended by default: use it only when general search did
-    # not provide enough relevant, distinct evidence.
     fallback_target = min(3, limit)
     if len(results) < fallback_target:
         wiki_candidates = []
@@ -230,4 +262,16 @@ def search_web(query: str, limit: int = 6) -> list[dict]:
             seen.add(canonical)
             wiki_candidates.append((score, index, item))
         results.extend(_select_diverse_results(wiki_candidates, limit - len(results)))
+
+    # Extract a small number of the highest-ranked pages for substantive grounding.
+    # Search snippets remain available whenever a publisher blocks extraction.
+    if results:
+        try:
+            with DDGS(timeout=8) as extractor:
+                for result in results[:min(3, len(results))]:
+                    page_text = _extract_page_text(extractor, result["url"])
+                    if page_text:
+                        result["content"] = page_text
+        except Exception as exc:
+            logger.info("Web page extraction unavailable; retaining search snippets: %s", exc)
     return results[:limit]
