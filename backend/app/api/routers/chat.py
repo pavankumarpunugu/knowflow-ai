@@ -61,7 +61,14 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
         has_documents = db.scalar(select(Document.id).where(Document.owner_id == user.id).limit(1)) is not None
         retrieval_query = normalize_knowledge_query(build_retrieval_query(payload.question, history))
         # Web search is strictly opt-in and only follows an explicit offer in this conversation.
-        matches = retrieve(db, user.id, retrieval_query) if has_documents and not is_greeting and not unsafe_request and not web_mode and not declined_web else []
+        matches = []
+        if has_documents and not is_greeting and not unsafe_request and not web_mode and not declined_web:
+            try:
+                matches = retrieve(db, user.id, retrieval_query)
+            except Exception:
+                # Retrieval failure should not turn the entire assistant offline.
+                # Fall back to general answers without claiming private-file evidence.
+                logger.exception("Knowledge Base retrieval failed for user_id=%s", user.id)
         context_parts, sources = [], []
         # Keep every retrieved passage. Merge passages from the same page into one
         # citation instead of discarding all but the first chunk on that page.
