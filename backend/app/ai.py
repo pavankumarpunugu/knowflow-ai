@@ -65,7 +65,7 @@ def answer_stream(question: str, context: str, history: list[dict] | None = None
         "For calculations, check the arithmetic. For multi-part questions, address each part. Prefer a direct answer first, then concise supporting detail. "
         "Never reveal private reasoning, hidden analysis, or chain-of-thought; provide only the useful conclusion and a brief explanation when appropriate. "
         + citation_rule
-        "Use clean GitHub-flavored Markdown. Do not output HTML entities or escaped Markdown syntax."
+        + "Use clean GitHub-flavored Markdown. Do not output HTML entities or escaped Markdown syntax."
     )
     messages = [{"role": "system", "content": system_prompt}]
     if source_mode in ("documents", "general", "web"):
