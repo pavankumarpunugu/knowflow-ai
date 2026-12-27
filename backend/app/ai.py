@@ -46,7 +46,7 @@ def answer_stream(question: str, context: str, history: list[dict] | None = None
         else "You are KnowFlow AI, a careful enterprise knowledge assistant. "
     )
     citation_rule = (
-        + citation_rule
+        "Cite factual claims with exact source labels such as [S1] or [W1]. Never invent citations or cite a source that does not support the claim. "
         if source_mode in ("documents", "web")
         else "Do not invent or add source citations because no source passages were retrieved for this turn. "
     )
@@ -64,7 +64,7 @@ def answer_stream(question: str, context: str, history: list[dict] | None = None
         "If evidence conflicts, explain the conflict and cite both sides; do not silently choose one. If evidence is incomplete, state the limitation and ask one focused follow-up or abstain. "
         "For calculations, check the arithmetic. For multi-part questions, address each part. Prefer a direct answer first, then concise supporting detail. "
         "Never reveal private reasoning, hidden analysis, or chain-of-thought; provide only the useful conclusion and a brief explanation when appropriate. "
-        "Cite factual claims with exact source labels such as [S1] or [W1]. Never invent citations or cite a source that does not support the claim. "
+        + citation_rule
         "Use clean GitHub-flavored Markdown. Do not output HTML entities or escaped Markdown syntax."
     )
     messages = [{"role": "system", "content": system_prompt}]
