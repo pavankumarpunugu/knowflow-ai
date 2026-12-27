@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import {Activity,ArrowUp,Bot,Check,FileText,FolderOpen,LogOut,MessageSquare,Plus,Search,ShieldCheck,Sparkles,Trash2,UploadCloud,X,MoreHorizontal,Pencil,Copy,Menu} from 'lucide-react'
+import {Activity,ArrowUp,Bot,Check,FileText,FolderOpen,LogOut,MessageSquare,Plus,Search,ShieldCheck,Sparkles,Trash2,UploadCloud,X,Pencil,Copy,Menu} from 'lucide-react'
 import {api,token,ApiError,type Doc,type Source,type Conversation} from './api'
 import { sourceElementId, sourceNavigationTarget, stoppedAnswer } from './session'
 import { MessageFrame } from './components/MessageFrame'
