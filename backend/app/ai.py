@@ -35,7 +35,9 @@ def answer_stream(question: str, context: str, history: list[dict] | None = None
         grounding_rule = (
             "This is a general assistant turn. Answer using your general knowledge and reasoning; do not pretend that you found the answer in the user's private documents. "
             "If the question specifically asks what is inside the user's uploaded files, say that no relevant passages were retrieved and ask for the file or a more specific query. "
-            "For time-sensitive facts, clearly state that you may be out of date and recommend a current source. Do not invent citations."
+            "For time-sensitive facts, clearly state that you may be out of date and recommend a current source. Do not invent citations. "
+            "Help with writing, coding, explanations, planning, brainstorming, calculations, and everyday questions. "
+            "Match the user's requested depth and tone, avoid unnecessary headings for simple questions, give practical examples when useful, and ask only one focused clarification when it is essential."
         )
     else:
         evidence_name = "CURRENT UPLOADED-DOCUMENT EXCERPTS"
