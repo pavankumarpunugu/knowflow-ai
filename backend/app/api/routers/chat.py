@@ -98,10 +98,10 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             fixed_answer = "I can’t help with instructions that facilitate harm, credential theft, malware, or unauthorized access. I can help with safety, prevention, and defensive security."
         elif is_greeting:
             stream = None
-            fixed_answer = "Hello! I can answer questions using your Knowledge Base. What would you like to find?"
+            fixed_answer = "Hello! I'm here to help with questions, ideas, writing, coding, and your private Knowledge Base. What would you like to work on?"
         elif declined_web:
             stream = None
-            fixed_answer = "No problem — I’ll keep this conversation within your Knowledge Base. You can rephrase your question or ask me something else whenever you’re ready."
+            fixed_answer = "No problem — I won't search the public web. I can still help using general knowledge or relevant information in your Knowledge Base."
         elif web_mode and not sources:
             stream = None
             fixed_answer = "I couldn't retrieve a reliable result from the available web sources just now. Please try again in a moment or rephrase your question."
