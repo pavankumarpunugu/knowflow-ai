@@ -131,11 +131,9 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
             fixed_answer = None
             stream = answer_stream(query_for_answer, "\n\n".join(context_parts), history=history, source_mode="web")
         elif not matches:
-            # A missing KB match should not disable the assistant. General questions
-            # use the model directly; the model is instructed not to invent private
-            # document evidence. Explicit web requests still follow the consent flow.
-            fixed_answer = None
-            stream = answer_stream(payload.question, "", history=history, source_mode="general")
+            # Keep the Knowledge Base workflow explicit: ask before using public web sources.
+            stream = None
+            fixed_answer = "This information is not available in your Knowledge Base. Would you like me to search the web for an answer?"
         else:
             fixed_answer = None
             stream = answer_stream(payload.question, "\n\n".join(context_parts), history=history, source_mode="documents")
