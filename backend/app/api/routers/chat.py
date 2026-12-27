@@ -67,8 +67,23 @@ def chat_stream(payload: AskRequest, user: User = Depends(get_current_user), db:
                 matches = retrieve(db, user.id, retrieval_query)
             except Exception:
                 # Retrieval failure should not turn the entire assistant offline.
-                # Fall back to general answers without claiming private-file evidence.
+                # Roll back the failed DB transaction, restore the conversation,
+                # then answer in general mode without claiming private-file evidence.
                 logger.exception("Knowledge Base retrieval failed for user_id=%s", user.id)
+                db.rollback()
+                if payload.conversation_id is None:
+                    conversation = Conversation(owner_id=user.id, title=payload.question.strip()[:72] or "New chat")
+                    db.add(conversation)
+                    db.flush()
+                else:
+                    conversation = db.scalar(
+                        select(Conversation).where(
+                            Conversation.id == payload.conversation_id,
+                            Conversation.owner_id == user.id,
+                        )
+                    )
+                    if not conversation:
+                        raise HTTPException(404, "Conversation not found.")
         context_parts, sources = [], []
         # Keep every retrieved passage. Merge passages from the same page into one
         # citation instead of discarding all but the first chunk on that page.
