@@ -189,3 +189,42 @@ def test_search_uses_multiple_engines_and_extracts_page_content(monkeypatch):
     assert seen["backend"] == "bing,brave,google,duckduckgo,yahoo"
     assert seen["region"] == "in-en"
     assert results[0]["content"].startswith("# FastAPI deployment")
+
+
+def test_page_extraction_keeps_long_pages_for_later_relevance_selection():
+    page = "Opening navigation and introduction. " * 220
+    class FakeDDGS:
+        def extract(self, url, fmt="text_markdown"):
+            return {"url": url, "content": page}
+    extracted = web_search._extract_page_text(FakeDDGS(), "https://docs.example/guide")
+    assert len(extracted) > 6500
+    assert extracted.startswith("Opening navigation")
+
+
+def test_relevant_passage_selection_finds_answer_beyond_page_intro():
+    page = (
+        "# Overview\n\nThis page introduces the platform and its history.\n\n"
+        "# Rate limits\n\nThe API allows 60 requests per minute per user. "
+        "Requests above this limit receive HTTP 429 responses.\n\n"
+        "# Contact\n\nContact the support team for assistance."
+    )
+    selected = web_search.select_relevant_passages("What is the API rate limit?", page)
+    assert "60 requests per minute" in selected
+    assert "HTTP 429" in selected
+    assert "introduces the platform" not in selected
+
+
+def test_relevant_passage_selection_preserves_section_heading():
+    page = "# Authentication\n\nUse OAuth 2.0 access tokens for API authentication.\n\n# Billing\n\nInvoices are issued monthly."
+    selected = web_search.select_relevant_passages("How does API authentication work?", page)
+    assert "# Authentication" in selected
+    assert "OAuth 2.0" in selected
+
+
+def test_extracted_page_cleanup_removes_obvious_navigation_noise():
+    cleaned = web_search._clean_extracted_text(
+        "Skip to content\n\n# Main article\n\nUseful factual content.\n\nAccept all cookies"
+    )
+    assert "Skip to content" not in cleaned
+    assert "Accept all cookies" not in cleaned
+    assert "Useful factual content" in cleaned

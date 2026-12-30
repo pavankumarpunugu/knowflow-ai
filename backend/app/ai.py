@@ -25,10 +25,12 @@ def answer_stream(question: str, context: str, history: list[dict] | None = None
     if source_mode == "web":
         evidence_name = "WEB SEARCH RESULTS explicitly requested by the user"
         grounding_rule = (
-            "Answer only from the supplied web excerpts. Clearly state that these are web-sourced findings, not uploaded-document content. "
-            "Assess source relevance and reliability before using a claim; prefer primary or authoritative sources over aggregators and snippets. "
-            "Distinguish confirmed facts from claims, identify conflicting or outdated evidence, and state when the supplied results are insufficient. "
-            "Do not fill gaps from model knowledge. Cite each material claim with the exact [W#] label and never invent source details."
+            "Answer only from the supplied web evidence. Clearly state that these are web-sourced findings, not uploaded-document content. "
+            "Read the extracted page passages carefully and locate the exact passage that answers each part of the question; do not merely paraphrase page titles or search-result descriptions. "
+            "The evidence identifies whether each source is a full-page extraction or only a search snippet. Treat snippet-only results as limited evidence: if a snippet does not explicitly establish the requested fact, say that the source could not be fully verified instead of guessing. "
+            "Prefer primary and authoritative sources, compare independent sources where possible, preserve exact names, dates, quantities, and qualifications, and explain material disagreements. "
+            "Answer every part of a multi-part question directly. Do not fill gaps from model knowledge or conversation history. "
+            "Cite every material factual claim with the exact [W#] label that supports it; never invent source details or citations."
         )
     elif source_mode == "general":
         evidence_name = "NO RETRIEVED PRIVATE EVIDENCE"
