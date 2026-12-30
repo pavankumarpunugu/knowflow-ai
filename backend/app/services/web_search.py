@@ -171,26 +171,99 @@ def _select_diverse_results(candidates: list[tuple[float, int, dict]], limit: in
     return selected[:limit]
 
 
+def _clean_extracted_text(content: str) -> str:
+    """Remove obvious page chrome while preserving headings, lists, and source wording."""
+    content = content.replace("\r\n", "\n").replace("\r", "\n")
+    content = re.sub(r"(?m)^\s*(?:skip to (?:main )?content|open menu|close menu|table of contents|cookie preferences|accept all cookies|privacy preferences)\s*$", "", content, flags=re.IGNORECASE)
+    content = re.sub(r"(?m)^\s*(?:share this (?:page|article)|follow us|related articles|you may also like)\s*$", "", content, flags=re.IGNORECASE)
+    content = re.sub(r"\n{3,}", "\n\n", content)
+    return content.strip()
+
+
 def _extract_page_text(ddgs, url: str) -> str:
     """Extract readable page text through DDGS; keep snippets when extraction is unavailable."""
     if not _is_safe_source_url(url):
         return ""
     try:
         payload = ddgs.extract(url, fmt="text_markdown")
-        if not isinstance(payload, dict):
+        if isinstance(payload, dict):
+            final_url = str(payload.get("url") or url).strip()
+            content = str(payload.get("content") or payload.get("text") or "")
+        elif isinstance(payload, str):
+            final_url, content = url, payload
+        else:
             return ""
-        final_url = str(payload.get("url") or url).strip()
         # Do not accept cross-host redirects or non-public destinations as evidence.
         if not _is_safe_source_url(final_url):
             return ""
         if (urlparse(final_url).hostname or "").lower() != (urlparse(url).hostname or "").lower():
             return ""
-        content = str(payload.get("content") or "")
-        content = re.sub(r"\n{3,}", "\n\n", content).strip()
-        return content[:6500] if len(content) >= 240 else ""
+        content = _clean_extracted_text(content)
+        # Retain enough of long pages for question-aware passage selection.
+        return content[:24000] if len(content) >= 240 else ""
     except Exception as exc:
         logger.debug("Could not extract web page %s: %s", url, exc)
         return ""
+
+
+def select_relevant_passages(query: str, content: str, max_chars: int = 6000) -> str:
+    """Select query-relevant passages from the whole extracted page, not just its opening."""
+    cleaned = _clean_extracted_text(content or "")
+    if not cleaned or max_chars <= 0:
+        return ""
+    terms = _query_terms(normalize_web_query(query))
+    blocks = [block.strip() for block in re.split(r"\n\s*\n", cleaned) if block.strip()]
+    grouped = []
+    pending_heading = ""
+    for block in blocks:
+        if re.match(r"^#{1,6}\s+", block):
+            pending_heading = block
+            continue
+        grouped.append((pending_heading + "\n" if pending_heading else "") + block)
+        pending_heading = ""
+    if pending_heading:
+        grouped.append(pending_heading)
+    if not grouped:
+        return cleaned[:max_chars]
+    passages = []
+    for index, block in enumerate(grouped):
+        if len(block) <= 1500:
+            passages.append((index, block))
+            continue
+        sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9#])", block)
+        current = ""
+        for sentence in sentences:
+            candidate = (current + " " + sentence).strip()
+            if current and len(candidate) > 1300:
+                passages.append((index, current))
+                current = sentence
+            else:
+                current = candidate
+        if current:
+            passages.append((index, current))
+    if not terms:
+        return "\n\n".join(text for _, text in passages)[:max_chars]
+    ranked = []
+    for order, passage in passages:
+        tokens = set(re.findall(r"[a-z0-9]+", passage.lower()))
+        hits = len(terms & tokens)
+        if hits:
+            ranked.append((hits * 2.0 + hits / len(terms), order, passage))
+    if not ranked:
+        return cleaned[:max_chars]
+    chosen = []
+    used = 0
+    for _, order, passage in sorted(ranked, key=lambda item: (-item[0], item[1])):
+        addition = len(passage) + (2 if chosen else 0)
+        if used + addition > max_chars:
+            continue
+        chosen.append((order, passage))
+        used += addition
+        if used >= max_chars * 0.85:
+            break
+    if not chosen:
+        return cleaned[:max_chars]
+    return "\n\n".join(passage for _, passage in sorted(chosen, key=lambda item: item[0]))
 
 
 def search_web(query: str, limit: int = 6) -> list[dict]:
@@ -268,7 +341,7 @@ def search_web(query: str, limit: int = 6) -> list[dict]:
     if results:
         try:
             with DDGS(timeout=8) as extractor:
-                for result in results[:min(3, len(results))]:
+                for result in results[:min(5, len(results))]:
                     page_text = _extract_page_text(extractor, result["url"])
                     if page_text:
                         result["content"] = page_text
